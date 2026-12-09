@@ -550,6 +550,25 @@
       width: 100%;
     }
 
+    .chart-empty-state {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--text-muted);
+      font-size: 13px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .chart-empty-state.visible {
+      display: flex;
+    }
+
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -960,6 +979,7 @@
           </div>
           <div class="chart-box">
             <canvas id="pieChartCanvas"></canvas>
+            <div class="chart-empty-state" id="pieChartEmpty">No expenses recorded yet.<br />Add an expense to see category breakdown.</div>
           </div>
         </div>
 
@@ -972,6 +992,7 @@
           </div>
           <div class="chart-box">
             <canvas id="catBarCanvas"></canvas>
+            <div class="chart-empty-state" id="catBarEmpty">No category spending yet.<br />The ranking will appear after you add expenses.</div>
           </div>
         </div>
       </div>
@@ -985,6 +1006,9 @@
         </div>
         <div class="chart-box" style="height: 320px;">
           <canvas id="monthlyBarCanvas"></canvas>
+          <div class="chart-empty-state" id="emptyMonthlyBarChart" style="display:none;">
+            No completed months found. Complete the current month to generate comparisons.
+          </div>
         </div>
       </div>
 
@@ -1112,7 +1136,7 @@
           <div class="card-header">
             <div>
               <div class="card-title">Six-Month Local Leaderboard</div>
-              <div class="card-subtitle">Local demonstration data only; ranked by within-budget months, then badges</div>
+              <div class="card-subtitle"><strong style="color:var(--status-amber);">DEMO DATA — not real users</strong>; ranked by within-budget months, then badges</div>
             </div>
           </div>
           <div class="table-wrap">
@@ -1395,6 +1419,7 @@
     // Parses C program's expense_tracker.txt format + optional ITEM= lines
     function parseTrackerTxt(content) {
       const next = createDefaultTracker();
+      const importStats = { invalidItems: 0, duplicateItems: 0, invalidCompleted: 0 };
       const lines = content.split(/\r?\n/);
       let hasItems = false;
 
@@ -1447,8 +1472,9 @@
         } else if (line.startsWith('MONTH=')) {
           if (next.completed.length < MAX_MONTHS) {
             const parts = line.slice(6).split(',');
+            let monthRecord = null;
             if (parts.length === 7) {
-              next.completed.push({
+              monthRecord = {
                 label: parts[0].slice(0, MAX_NAME - 1),
                 income: parseFloat(parts[1]) || 0,
                 emi: parseFloat(parts[2]) || 0,
@@ -1456,9 +1482,9 @@
                 total: parseFloat(parts[4]) || 0,
                 savingsPercent: parseFloat(parts[5]) || 0,
                 withinBudget: parseInt(parts[6], 10) ? 1 : 0
-              });
+              };
             } else if (parts.length === 6) {
-              next.completed.push({
+              monthRecord = {
                 label: parts[0].slice(0, MAX_NAME - 1),
                 income: parseFloat(parts[1]) || 0,
                 emi: 0,
@@ -1466,7 +1492,12 @@
                 total: parseFloat(parts[3]) || 0,
                 savingsPercent: parseFloat(parts[4]) || 0,
                 withinBudget: parseInt(parts[5], 10) ? 1 : 0
-              });
+              };
+            }
+            if (!monthRecord || !validMonthLabel(monthRecord.label) || next.completed.some(m => m.label === monthRecord.label)) {
+              importStats.invalidCompleted++;
+            } else {
+              next.completed.push(monthRecord);
             }
           }
         } else if (line.startsWith('ITEM=')) {
@@ -1474,16 +1505,26 @@
           const parts = line.slice(5).split('|');
           if (parts.length >= 6) {
             hasItems = true;
-            const id = parseInt(parts[0], 10) || next.nextItemId;
-            next.items.push({
-              id,
-              timestamp: parts[1],
-              monthTag: parts[2],
-              category: parseInt(parts[3], 10) || 0,
-              amount: parseFloat(parts[4]) || 0,
-              note: parts.slice(5).join('|')
-            });
-            if (id >= next.nextItemId) next.nextItemId = id + 1;
+            const requestedId = parseInt(parts[0], 10);
+            const category = parseInt(parts[3], 10);
+            const amount = parseFloat(parts[4]);
+            const monthTag = String(parts[2]).trim();
+            const timestamp = String(parts[1]).trim();
+            const note = parts.slice(5).join('|').trim();
+            if (!Number.isInteger(category) || category < 0 || category >= CATEGORIES || !Number.isFinite(amount) || amount <= 0 || amount > MAX_MONEY || !note || !timestamp || (monthTag !== 'current' && !validMonthLabel(monthTag))) {
+              importStats.invalidItems++;
+            } else {
+              let id = Number.isInteger(requestedId) && requestedId > 0 ? requestedId : next.nextItemId;
+              if (next.items.some(item => item.id === id)) {
+                importStats.duplicateItems++;
+                id = next.nextItemId;
+              }
+              next.items.push({ id, timestamp, monthTag, category, amount, note });
+              if (id >= next.nextItemId) next.nextItemId = id + 1;
+              while (next.items.some(item => item.id === next.nextItemId)) next.nextItemId++;
+            }
+          } else {
+            importStats.invalidItems++;
           }
         }
       }
@@ -1511,6 +1552,7 @@
         next.expenses = activeTotals;
       }
 
+      next._importStats = { ...importStats };
       return next;
     }
 
@@ -1567,18 +1609,19 @@
     }
 
     function exportCsvReport() {
+      const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
       const header = ['Expense ID', 'Date & Time', 'Month', 'Category', 'Item/Note', 'Amount (Rs.)'];
       const rows = tracker.items.map(item => [
         item.id,
         formatDateTime(item.timestamp),
         item.monthTag === 'current' ? 'Current Active' : item.monthTag,
-        CATEGORY_NAMES[item.category],
-        `"${String(item.note).replace(/"/g, '""')}"`,
-        item.amount.toFixed(2)
-      ]);
-      const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+        CATEGORY_NAMES[item.category] || 'Invalid Category',
+        item.note,
+        Number(item.amount || 0).toFixed(2)
+      ].map(csvEscape));
+      const csv = '\ufeff' + [header.map(csvEscape).join(','), ...rows.map(r => r.join(','))].join('\r\n');
       downloadFile('bachat_buddy_expenses.csv', csv, 'text/csv;charset=utf-8');
-      showToast('CSV expense report downloaded.', 'success');
+      showToast(`CSV expense report downloaded (${tracker.items.length} records).`, 'success');
     }
 
     function exportSummaryReportTxt() {
@@ -1806,6 +1849,20 @@
       const catBarCtx = document.getElementById('catBarCanvas').getContext('2d');
       const monthlyCtx = document.getElementById('monthlyBarCanvas').getContext('2d');
 
+      const pieCanvas = document.getElementById('pieChartCanvas');
+      const catBarCanvas = document.getElementById('catBarCanvas');
+      pieCanvas.style.display = total > 0 ? 'block' : 'none';
+      catBarCanvas.style.display = total > 0 ? 'block' : 'none';
+      document.getElementById('pieChartEmpty').classList.toggle('visible', total <= 0);
+      document.getElementById('catBarEmpty').classList.toggle('visible', total <= 0);
+
+      if (total <= 0) {
+        if (pieChartInstance) pieChartInstance.destroy();
+        pieChartInstance = null;
+        if (catBarInstance) catBarInstance.destroy();
+        catBarInstance = null;
+      }
+
       // 1. Category Breakdown Pie / Donut Chart
       const pieData = total > 0 ? tracker.expenses : [1, 1, 1, 1, 1, 1];
       const pieColors = total > 0 ? CATEGORY_COLORS : CATEGORY_COLORS.map(() => '#e2e8f0');
@@ -1818,7 +1875,8 @@
           datasets: [{
             data: pieData,
             backgroundColor: pieColors,
-            borderWidth: 2,
+            borderWidth:  2,
+           
             borderColor: '#ffffff'
           }]
         },
@@ -2054,6 +2112,10 @@
 
     function renderSummaryTable(total) {
       const tbody = document.getElementById('summaryTableBody');
+      if (total <= 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:24px;">No expenses have been added for this month.</td></tr>';
+        return;
+      }
       tbody.innerHTML = CATEGORY_NAMES.map((name, idx) => {
         const spent = tracker.expenses[idx];
         const share = total > 0 ? ((spent / total) * 100).toFixed(1) : '0.0';
@@ -2755,11 +2817,19 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          tracker = parseTrackerTxt(reader.result);
+          const imported = parseTrackerTxt(reader.result);
+          const importStats = imported._importStats || { invalidItems: 0, duplicateItems: 0, invalidCompleted: 0 };
+          delete imported._importStats;
+          tracker = imported;
           updateAchievements();
           saveToLocalStorage();
           renderAll();
-          showToast('Saved tracker data loaded from .txt file.', 'success');
+          const rejected = importStats.invalidItems + importStats.invalidCompleted;
+          if (rejected > 0 || importStats.duplicateItems > 0) {
+            showToast(`Import loaded. Fixed ${importStats.duplicateItems} duplicate ID(s); skipped ${rejected} invalid record(s).`, 'warn');
+          } else {
+            showToast('Saved tracker data loaded from .txt file.', 'success');
+          }
         };
         reader.readAsText(file);
         e.target.value = '';
