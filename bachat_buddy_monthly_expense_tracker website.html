@@ -1,0 +1,2787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bachat Buddy — Monthly Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    /* =========================================================================
+       1. DESIGN SYSTEM & CSS VARIABLES
+       ========================================================================= */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-color: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: #eff6ff;
+
+      /* Semantic Status Colors */
+      --status-green: #10b981;
+      --status-green-bg: #ecfdf5;
+      --status-amber: #f59e0b;
+      --status-amber-bg: #fffbeb;
+      --status-red: #ef4444;
+      --status-red-bg: #fef2f2;
+
+      /* Category Accent Colors (6 Categories) */
+      --cat-0: #f97316; /* Food */
+      --cat-1: #3b82f6; /* Transport */
+      --cat-2: #ec4899; /* Shopping */
+      --cat-3: #8b5cf6; /* Education */
+      --cat-4: #14b8a6; /* Entertainment */
+      --cat-5: #64748b; /* Miscellaneous */
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       2. LAYOUT & HEADER
+       ========================================================================= */
+    .app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .main-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* =========================================================================
+       3. NAVIGATION TABS
+       ========================================================================= */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-card);
+      padding: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+
+    .nav-tab {
+      flex: 1 1 auto;
+      min-width: max-content;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .nav-tab:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================================================
+       4. CARDS, GRIDS & TYPOGRAPHY
+       ========================================================================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow var(--transition);
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* =========================================================================
+       5. BUTTONS, INPUTS & VALIDATION
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      transition: all var(--transition);
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+
+    .btn-success {
+      background: var(--status-green);
+      border-color: var(--status-green);
+      color: #ffffff;
+    }
+
+    .btn-success:hover {
+      filter: brightness(0.95);
+    }
+
+    .btn-danger {
+      background: var(--status-red-bg);
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-primary);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-control.is-invalid {
+      border-color: var(--status-red);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+    }
+
+    .error-msg {
+      font-size: 12px;
+      color: var(--status-red);
+      margin-top: 4px;
+      min-height: 16px;
+      display: none;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+
+    /* =========================================================================
+       6. BUDGET PROGRESS & BANNERS
+       ========================================================================= */
+    .banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+
+    .banner-info {
+      background: var(--brand-soft);
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+
+    .banner-warn {
+      background: var(--status-amber-bg);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-green { background: var(--status-green-bg); color: #065f46; }
+    .status-amber { background: var(--status-amber-bg); color: #92400e; }
+    .status-red   { background: var(--status-red-bg); color: #991b1b; }
+
+    /* =========================================================================
+       7. QUICK-ADD CATEGORY GRID & PRESET CHIPS
+       ========================================================================= */
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 560px) {
+      .category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .cat-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      background: var(--bg-card);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all var(--transition);
+    }
+
+    .cat-btn:hover {
+      border-color: #94a3b8;
+      transform: translateY(-1px);
+    }
+
+    .cat-btn.selected {
+      border-color: var(--cat-color, var(--brand));
+      background: var(--cat-bg, var(--brand-soft));
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+    }
+
+    .cat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .cat-btn-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cat-btn-total {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .preset-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .preset-chip:hover {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+
+    /* =========================================================================
+       8. CHARTS & TABLES
+       ========================================================================= */
+    .chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+
+    .text-right {
+      text-align: right;
+    }
+
+    .cat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--bg-subtle);
+    }
+
+    /* =========================================================================
+       9. BADGES, RECOMMENDATIONS & MODALS
+       ========================================================================= */
+    .rec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rec-item {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      font-size: 13px;
+      color: var(--text-primary);
+      border-left: 3px solid var(--brand);
+    }
+
+    .badge-card {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      opacity: 0.72;
+      transition: all var(--transition);
+    }
+
+    .badge-card.earned {
+      background: #ffffff;
+      border-color: var(--status-green);
+      opacity: 1;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .badge-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .badge-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      max-width: 560px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+      max-width: 340px;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+      animation: slideIn 0.2s ease-out;
+    }
+
+    .toast.toast-success { border-left: 4px solid var(--status-green); }
+    .toast.toast-warn    { border-left: 4px solid var(--status-amber); }
+    .toast.toast-error   { border-left: 4px solid var(--status-red); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(16px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .filter-bar .form-control {
+      width: auto;
+      flex: 1 1 160px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       HEADER & FILE I/O TOOLBAR
+       ========================================================================= -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">₹</div>
+        <div>
+          <div class="brand-title">Bachat Buddy</div>
+          <div class="brand-subtitle">Monthly Expense Tracker &amp; Budget Planner</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="btnOpenSetup">Setup Income &amp; Budget</button>
+        <button type="button" class="btn" id="btnImportTxt">Import .txt</button>
+        <input type="file" id="fileImportTxt" accept=".txt" style="display:none" />
+        <button type="button" class="btn" id="btnExportTxt">Export .txt</button>
+        <button type="button" class="btn" id="btnExportCsv">Export .csv</button>
+        <button type="button" class="btn" id="btnExportReport">Summary Report</button>
+        <button type="button" class="btn btn-danger" id="btnResetAll">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Dynamic Monthly Reminder Banner -->
+    <div id="reminderBanner" class="banner banner-warn" style="display:none;">
+      <div>
+        <strong>Monthly Reminder:</strong> It may be time to update this month's expenses.
+      </div>
+      <button type="button" class="btn btn-sm" id="btnDismissReminder">Dismiss</button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist" aria-label="Main sections">
+      <button type="button" class="nav-tab active" data-tab="overview" role="tab" aria-selected="true">Overview &amp; Quick Add</button>
+      <button type="button" class="nav-tab" data-tab="analytics" role="tab" aria-selected="false">Analytics &amp; Graphs</button>
+      <button type="button" class="nav-tab" data-tab="log" role="tab" aria-selected="false">Expense Review Log</button>
+      <button type="button" class="nav-tab" data-tab="achievements" role="tab" aria-selected="false">Achievements</button>
+    </nav>
+
+    <!-- =======================================================================
+         TAB 1: OVERVIEW & QUICK ADD
+         ======================================================================= -->
+    <section id="tab-overview" class="tab-panel active">
+      <!-- KPI Row -->
+      <div class="grid-kpi">
+        <div class="kpi-card">
+          <div class="kpi-label">Monthly Income</div>
+          <div class="kpi-value tabular" id="kpiIncome">Rs. 0.00</div>
+          <div class="kpi-meta tabular" id="kpiEmi">EMI: Rs. 0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Monthly Budget</div>
+          <div class="kpi-value tabular" id="kpiBudget">Rs. 0.00</div>
+          <div class="kpi-meta tabular" id="kpiRemaining">Remaining: Rs. 0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Expenses</div>
+          <div class="kpi-value tabular" id="kpiExpenses">Rs. 0.00</div>
+          <div class="kpi-meta tabular" id="kpiHighest">Highest: None yet</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Amount Saved</div>
+          <div class="kpi-value tabular" id="kpiSaved">Rs. 0.00</div>
+          <div class="kpi-meta tabular" id="kpiSavingsPct">0.00% (Goal: 20.00%)</div>
+        </div>
+      </div>
+
+      <!-- Budget Health Progress Card -->
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header" style="margin-bottom: 6px;">
+          <div class="card-title">Monthly Budget Health</div>
+          <span id="budgetStatusPill" class="status-pill status-green">On Track</span>
+        </div>
+        <div class="progress-track">
+          <div id="budgetProgressFill" class="progress-fill" style="width: 0%; background: var(--status-green);"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; color:var(--text-secondary);">
+          <span id="budgetProgressText" class="tabular">No monthly budget set.</span>
+          <span id="lastUpdateText" class="tabular">Last update: Never</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Quick-Add Expense Panel -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Quick-Add Expense</div>
+              <div class="card-subtitle">Pick a category, tap a preset chip or enter custom details</div>
+            </div>
+          </div>
+
+          <div class="category-grid" id="quickCategoryGrid"></div>
+
+          <div class="form-group">
+            <label class="form-label">Quick Preset Amounts (Logs immediately to selected category)</label>
+            <div class="chip-row" id="presetChips">
+              <button type="button" class="preset-chip tabular" data-amount="50">+ Rs. 50</button>
+              <button type="button" class="preset-chip tabular" data-amount="100">+ Rs. 100</button>
+              <button type="button" class="preset-chip tabular" data-amount="200">+ Rs. 200</button>
+              <button type="button" class="preset-chip tabular" data-amount="500">+ Rs. 500</button>
+            </div>
+          </div>
+
+          <form id="addExpenseForm" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="expNote">Item / Note Description</label>
+              <input type="text" id="expNote" class="form-control" maxlength="80" placeholder="e.g., Lunch, Metro ticket, Notebook" />
+              <div class="error-msg" id="errExpNote"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expAmount">Amount (Rs.)</label>
+              <input type="number" id="expAmount" class="form-control tabular" step="0.01" min="0.01" max="1000000000" placeholder="e.g., 250.50" />
+              <div class="error-msg" id="errExpAmount"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Add Expense</button>
+          </form>
+        </div>
+
+        <!-- Right Column: Complete Month, Savings Goal & Reminder -->
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <!-- Complete Month Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Review &amp; Complete Month</div>
+                <div class="card-subtitle">Archive current totals (YYYY-MM) and reset for next month</div>
+              </div>
+            </div>
+            <form id="completeMonthForm" novalidate>
+              <div class="form-group">
+                <label class="form-label" for="completeMonthLabel">Month Label (YYYY-MM)</label>
+                <div style="display:flex; gap:8px;">
+                  <input type="text" id="completeMonthLabel" class="form-control tabular" maxlength="7" placeholder="2026-12" />
+                  <button type="submit" class="btn btn-success" style="white-space:nowrap;">Complete Month</button>
+                </div>
+                <div class="error-msg" id="errCompleteMonth"></div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Optional Savings Goal Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Savings Goal</div>
+                <div class="card-subtitle" id="goalSubtitle">Track a dedicated savings target</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm" id="btnEditGoal">Edit</button>
+                <button type="button" class="btn btn-sm btn-danger" id="btnRemoveGoal" style="display:none;">Remove</button>
+              </div>
+            </div>
+            <div id="goalDisplay">
+              <p style="font-size:13px; color:var(--text-muted);">No savings goal is set.</p>
+            </div>
+          </div>
+
+          <!-- Monthly Update Reminder Card -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:10px;">
+              <div class="card-title">Monthly Update Reminder</div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+                <input type="checkbox" id="chkReminderEnabled" /> Enable in-app reminder
+              </label>
+              <div style="display:inline-flex; align-items:center; gap:6px; font-size:13px;">
+                <label for="inpReminderDay">Day (1–28):</label>
+                <input type="number" id="inpReminderDay" class="form-control tabular" style="width:76px; padding:5px 8px;" min="1" max="28" value="25" />
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="btnSaveReminder">Save</button>
+            </div>
+            <div class="error-msg" id="errReminderDay"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Summary Table -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Current Month Category Breakdown</div>
+            <div class="card-subtitle">Estimated totals only; based on entered data</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th class="text-right">Allocation (Rs.)</th>
+                <th class="text-right">Spent (Rs.)</th>
+                <th class="text-right">Share (%)</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 2: ANALYTICS & GRAPHS
+         ======================================================================= -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Category Breakdown (Pie / Donut)</div>
+              <div class="card-subtitle">Exact Rs. amount and percentage share across 6 categories</div>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="pieChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Category Spending Ranking</div>
+              <div class="card-subtitle">Highest to lowest spending categories</div>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="catBarCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Monthly Comparison (Income, Budget, Expenses &amp; Net Savings)</div>
+            <div class="card-subtitle">Completed months alongside the current active month</div>
+          </div>
+        </div>
+        <div class="chart-box" style="height: 320px;">
+          <canvas id="monthlyBarCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Rule-Based Spending Analysis & Recommendations -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Spending Analysis &amp; Recommendations</div>
+              <div class="card-subtitle">Rule-based insights matching C program thresholds</div>
+            </div>
+          </div>
+          <ul class="rec-list" id="recommendationsList"></ul>
+        </div>
+
+        <!-- Savings Projections -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Savings Projections</div>
+              <div class="card-subtitle">Assumes constant income &amp; EMI; estimates are not guaranteed</div>
+            </div>
+          </div>
+          <div id="projectionsContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 3: EXPENSE REVIEW LOG
+         ======================================================================= -->
+    <section id="tab-log" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Expense History &amp; Review</div>
+            <div class="card-subtitle" id="logCountSubtitle">Showing 0 entries</div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" id="logSearch" class="form-control" placeholder="Search item / note..." />
+          <select id="logFilterCategory" class="form-control">
+            <option value="all">All Categories</option>
+          </select>
+          <select id="logFilterMonth" class="form-control">
+            <option value="all">All Months</option>
+            <option value="current">Current Active Month</option>
+          </select>
+          <select id="logSortBy" class="form-control">
+            <option value="date-desc">Newest First</option>
+            <option value="date-asc">Oldest First</option>
+            <option value="amount-desc">Highest Amount</option>
+            <option value="amount-asc">Lowest Amount</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Date &amp; Time</th>
+                <th>Month</th>
+                <th>Category</th>
+                <th>Item / Note</th>
+                <th class="text-right">Amount (Rs.)</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="expenseLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 4: ACHIEVEMENTS & LEADERBOARD
+         ======================================================================= -->
+    <section id="tab-achievements" class="tab-panel">
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Core Achievement Badges</div>
+            <div class="card-subtitle">Earned from verified expense logging and consecutive within-budget months</div>
+          </div>
+        </div>
+        <div class="grid-3" id="coreBadgesGrid"></div>
+      </div>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Fun &amp; Milestone Badges</div>
+            <div class="card-subtitle">Bonus milestones for planning and steady saving</div>
+          </div>
+        </div>
+        <div class="grid-3" id="funBadgesGrid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Completed Confirmed Months</div>
+              <div class="card-subtitle" id="completedCountSubtitle">0 months recorded</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th class="text-right">Total (Rs.)</th>
+                  <th class="text-right">Savings %</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="completedMonthsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Six-Month Local Leaderboard</div>
+              <div class="card-subtitle">Local demonstration data only; ranked by within-budget months, then badges</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>User</th>
+                  <th class="text-right">Within Budget</th>
+                  <th class="text-right">Badges</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       MODALS (SETUP, EDIT EXPENSE, SAVINGS GOAL, CONFIRM ACTION)
+       ========================================================================= -->
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="setupModalTitle">Tracker Setup (Income, EMI &amp; Budget)</div>
+        <button type="button" class="btn btn-sm" data-close-modal="setupModal">Close</button>
+      </div>
+      <form id="setupForm" novalidate>
+        <div class="grid-2" style="gap:12px; margin-bottom:0;">
+          <div class="form-group">
+            <label class="form-label" for="setupIncome">Monthly Income (Rs.)</label>
+            <input type="number" id="setupIncome" class="form-control tabular" step="0.01" min="0" max="1000000000" required />
+            <div class="error-msg" id="errSetupIncome"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setupEmi">Monthly Recurring EMI (Rs.)</label>
+            <input type="number" id="setupEmi" class="form-control tabular" step="0.01" min="0" max="1000000000" required />
+            <div class="error-msg" id="errSetupEmi"></div>
+          </div>
+        </div>
+
+        <div id="setupAfterEmiInfo" class="banner banner-info" style="margin-bottom:14px;">
+          After EMI: Rs. 0.00
+        </div>
+
+        <div class="grid-2" style="gap:12px; margin-bottom:0;">
+          <div class="form-group">
+            <label class="form-label" for="setupSavingsMode">Savings Method</label>
+            <select id="setupSavingsMode" class="form-control">
+              <option value="1">Percentage of After-EMI</option>
+              <option value="2">Fixed Amount (Rs.)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="setupSavingsVal" id="lblSavingsVal">Savings Percentage (0–100%)</label>
+            <input type="number" id="setupSavingsVal" class="form-control tabular" step="0.01" min="0" required />
+            <div class="error-msg" id="errSetupSavingsVal"></div>
+          </div>
+        </div>
+
+        <div id="setupAvailableInfo" class="banner banner-info" style="margin-bottom:14px;">
+          Available for spending: Rs. 0.00
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="setupBudget">Monthly Category Budget (Rs.)</label>
+          <input type="number" id="setupBudget" class="form-control tabular" step="0.01" min="0" required />
+          <div class="error-msg" id="errSetupBudget"></div>
+        </div>
+
+        <div class="form-group" style="border-top:1px solid var(--border-color); padding-top:12px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="setupAllocToggle" /> Configure optional category budget allocations
+          </label>
+        </div>
+
+        <div id="setupAllocFields" style="display:none;">
+          <div class="grid-2" style="gap:10px; margin-bottom:8px;" id="allocInputsGrid"></div>
+          <div class="error-msg" id="errSetupAlloc"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="setupModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Setup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Expense Modal -->
+  <div class="modal-backdrop" id="editExpenseModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editExpenseTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="editExpenseTitle">Edit Expense Entry</div>
+        <button type="button" class="btn btn-sm" data-close-modal="editExpenseModal">Close</button>
+      </div>
+      <form id="editExpenseForm" novalidate>
+        <input type="hidden" id="editExpId" />
+        <div class="form-group">
+          <label class="form-label" for="editExpCat">Category</label>
+          <select id="editExpCat" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editExpNote">Item / Note Description</label>
+          <input type="text" id="editExpNote" class="form-control" maxlength="80" required />
+          <div class="error-msg" id="errEditExpNote"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editExpAmount">Amount (Rs.)</label>
+          <input type="number" id="editExpAmount" class="form-control tabular" step="0.01" min="0.01" max="1000000000" required />
+          <div class="error-msg" id="errEditExpAmount"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="editExpenseModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Update Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Savings Goal Modal -->
+  <div class="modal-backdrop" id="goalModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="goalModalTitle">Manage Savings Goal</div>
+        <button type="button" class="btn btn-sm" data-close-modal="goalModal">Close</button>
+      </div>
+      <form id="goalForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="goalName">Goal Name</label>
+          <input type="text" id="goalName" class="form-control" maxlength="79" placeholder="e.g., Emergency Fund, New Laptop" required />
+          <div class="error-msg" id="errGoalName"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="goalTarget">Target Amount (Rs.)</label>
+          <input type="number" id="goalTarget" class="form-control tabular" step="0.01" min="1" max="1000000000" required />
+          <div class="error-msg" id="errGoalTarget"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="goalDate">Target Date (YYYY-MM, optional)</label>
+          <input type="text" id="goalDate" class="form-control tabular" maxlength="7" placeholder="2027-06" />
+          <div class="error-msg" id="errGoalDate"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="goalModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces native confirm/alert) -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="confirmModalTitle">Confirm Action</div>
+        <button type="button" class="btn btn-sm" data-close-modal="confirmModal">Close</button>
+      </div>
+      <div id="confirmModalBody" style="font-size:14px; color:var(--text-secondary); line-height:1.6;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmProceed">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS & DATA MODEL (Maps directly to C structs & #defines)
+       ========================================================================= */
+    const CATEGORIES = 6;
+    const MAX_MONTHS = 60;
+    const MAX_NAME = 80;
+    const MAX_MONEY = 1000000000.0;
+    const STORAGE_KEY = 'bachat_buddy_tracker_v2';
+
+    const CATEGORY_NAMES = [
+      'Food', 'Transport', 'Shopping', 'Education', 'Entertainment', 'Miscellaneous'
+    ];
+
+    const CATEGORY_COLORS = [
+      '#f97316', '#3b82f6', '#ec4899', '#8b5cf6', '#14b8a6', '#64748b'
+    ];
+
+    const CATEGORY_BG = [
+      '#fff7ed', '#eff6ff', '#fdf2f8', '#f5f3ff', '#f0fdfa', '#f8fafc'
+    ];
+
+    const BADGE_NAMES = [
+      'First Expense',
+      'Budget Ninja',
+      'Financial Legend'
+    ];
+
+    const FUN_BADGE_NAMES = [
+      'Expense Logger',
+      'Steady Saver',
+      'Planning Pro'
+    ];
+
+    function createDefaultTracker() {
+      return {
+        income: 0,
+        emi: 0,
+        budget: 0,
+        expenses: [0, 0, 0, 0, 0, 0],
+        allocations: [0, 0, 0, 0, 0, 0],
+        allocationActive: 0,
+        plannedSavings: 0,
+        savingsGoalPercent: 20.0,
+        firstExpense: 0,
+        earnedBadges: [0, 0, 0],
+        funBadges: [0, 0, 0],
+        completed: [],
+        savingsGoal: { name: '', target: 0, targetDate: '' },
+        reminderEnabled: 0,
+        reminderDay: 25,
+        lastUpdateDate: '',
+        items: [], // Itemized expenses: { id, timestamp, monthTag, category, note, amount }
+        nextItemId: 1
+      };
+    }
+
+    let tracker = createDefaultTracker();
+    let selectedCategory = 0;
+    let reminderDismissed = false;
+    let pendingConfirmCallback = null;
+    let pieChartInstance = null;
+    let catBarInstance = null;
+    let monthlyBarInstance = null;
+
+    /* =========================================================================
+       2. STORAGE & FILE I/O (localStorage, C .txt Import/Export, .csv, Report)
+       ========================================================================= */
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tracker));
+      } catch (err) {
+        console.warn('localStorage unavailable:', err);
+      }
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          tracker = Object.assign(createDefaultTracker(), parsed);
+          syncExpensesFromItems();
+          return true;
+        }
+      } catch (err) {
+        console.warn('Failed to parse localStorage:', err);
+      }
+      return false;
+    }
+
+    // Recomputes active month category totals from itemized entries when items exist
+    function syncExpensesFromItems() {
+      if (!Array.isArray(tracker.items)) tracker.items = [];
+      const activeItems = tracker.items.filter(item => item.monthTag === 'current');
+      if (activeItems.length > 0 || tracker.items.some(i => i.monthTag !== 'current')) {
+        const totals = [0, 0, 0, 0, 0, 0];
+        activeItems.forEach(item => {
+          if (item.category >= 0 && item.category < CATEGORIES) {
+            totals[item.category] += Number(item.amount) || 0;
+          }
+        });
+        tracker.expenses = totals;
+      }
+    }
+
+    // Parses C program's expense_tracker.txt format + optional ITEM= lines
+    function parseTrackerTxt(content) {
+      const next = createDefaultTracker();
+      const lines = content.split(/\r?\n/);
+      let hasItems = false;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        if (line.startsWith('INCOME=')) {
+          next.income = parseFloat(line.slice(7)) || 0;
+        } else if (line.startsWith('EMI=')) {
+          next.emi = parseFloat(line.slice(4)) || 0;
+        } else if (line.startsWith('BUDGET=')) {
+          next.budget = parseFloat(line.slice(7)) || 0;
+        } else if (line.startsWith('GOAL_PERCENT=')) {
+          next.savingsGoalPercent = parseFloat(line.slice(13)) || 20.0;
+        } else if (line.startsWith('PLANNED_SAVINGS=')) {
+          next.plannedSavings = parseFloat(line.slice(16)) || 0;
+        } else if (line.startsWith('ALLOCATION_ACTIVE=')) {
+          next.allocationActive = parseInt(line.slice(18), 10) ? 1 : 0;
+        } else if (line.startsWith('ALLOCATION=')) {
+          const [catStr, amtStr] = line.slice(11).split(',');
+          const cat = parseInt(catStr, 10);
+          const amt = parseFloat(amtStr);
+          if (cat >= 0 && cat < CATEGORIES && !isNaN(amt)) next.allocations[cat] = amt;
+        } else if (line.startsWith('FIRST_EXPENSE=')) {
+          next.firstExpense = parseInt(line.slice(14), 10) ? 1 : 0;
+        } else if (line.startsWith('EXPENSE=')) {
+          const [catStr, amtStr] = line.slice(8).split(',');
+          const cat = parseInt(catStr, 10);
+          const amt = parseFloat(amtStr);
+          if (cat >= 0 && cat < CATEGORIES && !isNaN(amt)) next.expenses[cat] = amt;
+        } else if (line.startsWith('BADGE=')) {
+          const b = parseInt(line.slice(6), 10);
+          if (b >= 0 && b < 3) next.earnedBadges[b] = 1;
+        } else if (line.startsWith('FUN_BADGE=')) {
+          const b = parseInt(line.slice(10), 10);
+          if (b >= 0 && b < 3) next.funBadges[b] = 1;
+        } else if (line.startsWith('GOAL_NAME=')) {
+          next.savingsGoal.name = line.slice(10, 10 + MAX_NAME - 1);
+        } else if (line.startsWith('GOAL_TARGET=')) {
+          next.savingsGoal.target = parseFloat(line.slice(12)) || 0;
+        } else if (line.startsWith('GOAL_DATE=')) {
+          next.savingsGoal.targetDate = line.slice(10, 10 + MAX_NAME - 1);
+        } else if (line.startsWith('REMINDER_ENABLED=')) {
+          next.reminderEnabled = parseInt(line.slice(17), 10) ? 1 : 0;
+        } else if (line.startsWith('REMINDER_DAY=')) {
+          next.reminderDay = parseInt(line.slice(13), 10) || 25;
+        } else if (line.startsWith('LAST_UPDATE=')) {
+          next.lastUpdateDate = line.slice(12, 12 + MAX_NAME - 1);
+        } else if (line.startsWith('MONTH=')) {
+          if (next.completed.length < MAX_MONTHS) {
+            const parts = line.slice(6).split(',');
+            if (parts.length === 7) {
+              next.completed.push({
+                label: parts[0].slice(0, MAX_NAME - 1),
+                income: parseFloat(parts[1]) || 0,
+                emi: parseFloat(parts[2]) || 0,
+                budget: parseFloat(parts[3]) || 0,
+                total: parseFloat(parts[4]) || 0,
+                savingsPercent: parseFloat(parts[5]) || 0,
+                withinBudget: parseInt(parts[6], 10) ? 1 : 0
+              });
+            } else if (parts.length === 6) {
+              next.completed.push({
+                label: parts[0].slice(0, MAX_NAME - 1),
+                income: parseFloat(parts[1]) || 0,
+                emi: 0,
+                budget: parseFloat(parts[2]) || 0,
+                total: parseFloat(parts[3]) || 0,
+                savingsPercent: parseFloat(parts[4]) || 0,
+                withinBudget: parseInt(parts[5], 10) ? 1 : 0
+              });
+            }
+          }
+        } else if (line.startsWith('ITEM=')) {
+          // Format: ITEM=id|timestamp|monthTag|category|amount|note
+          const parts = line.slice(5).split('|');
+          if (parts.length >= 6) {
+            hasItems = true;
+            const id = parseInt(parts[0], 10) || next.nextItemId;
+            next.items.push({
+              id,
+              timestamp: parts[1],
+              monthTag: parts[2],
+              category: parseInt(parts[3], 10) || 0,
+              amount: parseFloat(parts[4]) || 0,
+              note: parts.slice(5).join('|')
+            });
+            if (id >= next.nextItemId) next.nextItemId = id + 1;
+          }
+        }
+      }
+
+      // If imported from pure C console file without ITEM= lines, create itemized balance rows
+      if (!hasItems) {
+        const nowIso = new Date().toISOString();
+        for (let i = 0; i < CATEGORIES; i++) {
+          if (next.expenses[i] > 0) {
+            next.items.push({
+              id: next.nextItemId++,
+              timestamp: nowIso,
+              monthTag: 'current',
+              category: i,
+              note: `Imported ${CATEGORY_NAMES[i]} total`,
+              amount: next.expenses[i]
+            });
+          }
+        }
+      } else {
+        const activeTotals = [0, 0, 0, 0, 0, 0];
+        next.items.filter(x => x.monthTag === 'current').forEach(x => {
+          if (x.category >= 0 && x.category < CATEGORIES) activeTotals[x.category] += x.amount;
+        });
+        next.expenses = activeTotals;
+      }
+
+      return next;
+    }
+
+    function serializeTrackerTxt() {
+      const lines = [
+        'VERSION=2',
+        `INCOME=${tracker.income.toFixed(2)}`,
+        `EMI=${tracker.emi.toFixed(2)}`,
+        `BUDGET=${tracker.budget.toFixed(2)}`,
+        `GOAL_PERCENT=${tracker.savingsGoalPercent.toFixed(2)}`,
+        `PLANNED_SAVINGS=${tracker.plannedSavings.toFixed(2)}`,
+        `ALLOCATION_ACTIVE=${tracker.allocationActive}`,
+        `FIRST_EXPENSE=${tracker.firstExpense}`
+      ];
+
+      for (let i = 0; i < CATEGORIES; i++) {
+        lines.push(`EXPENSE=${i},${tracker.expenses[i].toFixed(2)}`);
+        lines.push(`ALLOCATION=${i},${tracker.allocations[i].toFixed(2)}`);
+      }
+      for (let i = 0; i < 3; i++) {
+        if (tracker.earnedBadges[i]) lines.push(`BADGE=${i}`);
+        if (tracker.funBadges[i]) lines.push(`FUN_BADGE=${i}`);
+      }
+
+      lines.push(`GOAL_NAME=${tracker.savingsGoal.name}`);
+      lines.push(`GOAL_TARGET=${tracker.savingsGoal.target.toFixed(2)}`);
+      lines.push(`GOAL_DATE=${tracker.savingsGoal.targetDate}`);
+      lines.push(`REMINDER_ENABLED=${tracker.reminderEnabled}`);
+      lines.push(`REMINDER_DAY=${tracker.reminderDay}`);
+      lines.push(`LAST_UPDATE=${tracker.lastUpdateDate}`);
+
+      for (const m of tracker.completed) {
+        lines.push(`MONTH=${m.label},${m.income.toFixed(2)},${m.emi.toFixed(2)},${m.budget.toFixed(2)},${m.total.toFixed(2)},${m.savingsPercent.toFixed(2)},${m.withinBudget}`);
+      }
+
+      for (const item of tracker.items) {
+        const safeNote = String(item.note).replace(/[\r\n|]+/g, ' ').trim();
+        lines.push(`ITEM=${item.id}|${item.timestamp}|${item.monthTag}|${item.category}|${item.amount.toFixed(2)}|${safeNote}`);
+      }
+
+      return lines.join('\n') + '\n';
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCsvReport() {
+      const header = ['Expense ID', 'Date & Time', 'Month', 'Category', 'Item/Note', 'Amount (Rs.)'];
+      const rows = tracker.items.map(item => [
+        item.id,
+        formatDateTime(item.timestamp),
+        item.monthTag === 'current' ? 'Current Active' : item.monthTag,
+        CATEGORY_NAMES[item.category],
+        `"${String(item.note).replace(/"/g, '""')}"`,
+        item.amount.toFixed(2)
+      ]);
+      const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+      downloadFile('bachat_buddy_expenses.csv', csv, 'text/csv;charset=utf-8');
+      showToast('CSV expense report downloaded.', 'success');
+    }
+
+    function exportSummaryReportTxt() {
+      const total = totalExpenses();
+      const lines = [
+        'MONTHLY EXPENSE SUMMARY AND RECOMMENDATIONS',
+        'Saving replaces the previous report in this file.',
+        ''
+      ];
+      for (let i = 0; i < CATEGORIES; i++) {
+        lines.push(`${CATEGORY_NAMES[i]}: Rs. ${tracker.expenses[i].toFixed(2)}`);
+      }
+      lines.push(`Income: Rs. ${tracker.income.toFixed(2)}`);
+      lines.push(`EMI: Rs. ${tracker.emi.toFixed(2)}`);
+      lines.push(`Budget: Rs. ${tracker.budget.toFixed(2)}`);
+      lines.push(`Total expenses: Rs. ${total.toFixed(2)}`);
+      lines.push(`Estimated savings: Rs. ${(tracker.income - tracker.emi - total).toFixed(2)}`);
+      lines.push('');
+      lines.push('Recommendations:');
+      for (const rec of generateRecommendations()) {
+        lines.push(`- ${rec}`);
+      }
+      downloadFile('expense_report.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8');
+      showToast('Summary report (expense_report.txt) downloaded.', 'success');
+    }
+
+    /* =========================================================================
+       3. INPUT VALIDATION (Mirrors readLine, readIntRange, readDoubleRange)
+       ========================================================================= */
+    function clearErrors(formEl) {
+      formEl.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+      formEl.querySelectorAll('.error-msg').forEach(el => {
+        el.textContent = '';
+        el.classList.remove('visible');
+      });
+    }
+
+    function setFieldError(inputEl, errEl, message) {
+      if (inputEl) inputEl.classList.add('is-invalid');
+      if (errEl) {
+        errEl.textContent = message;
+        errEl.classList.add('visible');
+      }
+    }
+
+    function validateNumberRange(raw, min, max, isInt = false) {
+      const str = String(raw).trim();
+      if (!str) return { ok: false, msg: 'Input cannot be empty.' };
+      const num = isInt ? Number(str) : parseFloat(str);
+      if (isNaN(num) || !isFinite(num)) {
+        return { ok: false, msg: isInt ? 'Please enter a whole number only.' : 'Please enter a valid number, for example 250.50.' };
+      }
+      if (isInt && !Number.isInteger(num)) {
+        return { ok: false, msg: 'Please enter a whole number only.' };
+      }
+      if (num < min || num > max) {
+        return { ok: false, msg: `Please enter a value from ${min.toFixed(isInt ? 0 : 2)} to ${max.toFixed(isInt ? 0 : 2)}.` };
+      }
+      return { ok: true, value: num };
+    }
+
+    function validMonthLabel(label) {
+      if (!/^\d{4}-\d{2}$/.test(label)) return false;
+      const month = parseInt(label.slice(5, 7), 10);
+      return month >= 1 && month <= 12;
+    }
+
+    /* =========================================================================
+       4. FINANCIAL LOGIC & CALCULATIONS (Exact C parity)
+       ========================================================================= */
+    function totalExpenses() {
+      return tracker.expenses.reduce((sum, val) => sum + val, 0);
+    }
+
+    function savingsPercent() {
+      if (tracker.income <= 0) return 0.0;
+      return ((tracker.income - totalExpenses()) / tracker.income) * 100.0;
+    }
+
+    function highestCategoryIndex() {
+      let highest = 0;
+      for (let i = 1; i < CATEGORIES; i++) {
+        if (tracker.expenses[i] > tracker.expenses[highest]) highest = i;
+      }
+      return highest;
+    }
+
+    function formatRs(num) {
+      return 'Rs. ' + Number(num || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString('en-IN', {
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function getTodayYYYYMMDD() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    /* =========================================================================
+       5. ACHIEVEMENTS, PROJECTIONS & RECOMMENDATIONS
+       ========================================================================= */
+    function consecutiveWithinBudget() {
+      let streak = 0;
+      for (let i = tracker.completed.length - 1; i >= 0; i--) {
+        if (!tracker.completed[i].withinBudget) break;
+        streak++;
+      }
+      return streak;
+    }
+
+    function updateAchievements() {
+      const oldEarned = [...tracker.earnedBadges];
+      const oldFun = [...tracker.funBadges];
+
+      if (tracker.firstExpense && !tracker.earnedBadges[0]) {
+        tracker.earnedBadges[0] = 1;
+        showToast(`Badge Earned: ${BADGE_NAMES[0]}!`, 'success');
+      }
+
+      const budgetStreak = consecutiveWithinBudget();
+      if (budgetStreak >= 6 && !tracker.earnedBadges[1]) {
+        tracker.earnedBadges[1] = 1;
+        showToast(`Badge Earned: ${BADGE_NAMES[1]}!`, 'success');
+      }
+
+      let legendStreak = 0;
+      for (let i = tracker.completed.length - 1; i >= 0 && legendStreak < 6; i--) {
+        const m = tracker.completed[i];
+        if (!m.withinBudget || m.savingsPercent < tracker.savingsGoalPercent) break;
+        legendStreak++;
+      }
+      if (legendStreak >= 6 && !tracker.earnedBadges[2]) {
+        tracker.earnedBadges[2] = 1;
+        showToast(`Badge Earned: ${BADGE_NAMES[2]}!`, 'success');
+      }
+
+      if (totalExpenses() > 0 && !tracker.funBadges[0]) {
+        tracker.funBadges[0] = 1;
+        showToast(`Fun Badge Earned: ${FUN_BADGE_NAMES[0]}!`, 'success');
+      }
+
+      if (tracker.completed.length >= 3 && !tracker.funBadges[1]) {
+        let confirmedPositive = 0;
+        for (let i = tracker.completed.length - 1, count = 0; i >= 0 && count < 3; i--, count++) {
+          if (tracker.completed[i].savingsPercent >= tracker.savingsGoalPercent) confirmedPositive++;
+        }
+        if (confirmedPositive >= 3) {
+          tracker.funBadges[1] = 1;
+          showToast(`Fun Badge Earned: ${FUN_BADGE_NAMES[1]}!`, 'success');
+        }
+      }
+
+      if (tracker.allocationActive && tracker.allocations[0] >= 0 && !tracker.funBadges[2]) {
+        tracker.funBadges[2] = 1;
+        showToast(`Fun Badge Earned: ${FUN_BADGE_NAMES[2]}!`, 'success');
+      }
+
+      const changed = oldEarned.some((v, i) => v !== tracker.earnedBadges[i]) ||
+                      oldFun.some((v, i) => v !== tracker.funBadges[i]);
+      if (changed) saveToLocalStorage();
+    }
+
+    function generateRecommendations() {
+      const lines = [];
+      const total = totalExpenses();
+
+      if (total === 0) {
+        lines.push('No expenses are recorded yet. Add expenses to receive useful observations.');
+      } else {
+        if (tracker.expenses[0] > total * 0.35) {
+          lines.push('Food spending is your largest pattern (over 35% of spending); you may be a Foodie.');
+        }
+        if (tracker.expenses[2] > total * 0.30) {
+          lines.push('Shopping is a large share of expenses (over 30%); you may enjoy shopping.');
+        }
+        if (tracker.budget > 0 && total > tracker.budget) {
+          lines.push('Spending is over budget. Review optional planned purchases and avoid new non-essential expenses.');
+        } else if (tracker.budget > 0 && total >= tracker.budget * 0.80) {
+          lines.push('Spending is close to the budget. Plan remaining needs before optional purchases.');
+        } else {
+          lines.push('Spending is within the budget limit. Keep records current for accurate estimates.');
+        }
+
+        if (tracker.income > 0) {
+          const sp = savingsPercent();
+          lines.push(`Estimated savings are Rs. ${(tracker.income - total).toFixed(2)} (${sp.toFixed(2)}% of income).`);
+          if (sp < tracker.savingsGoalPercent) {
+            lines.push(`Your chosen savings goal is ${tracker.savingsGoalPercent.toFixed(2)}%. Review optional spending while protecting essential needs.`);
+          } else {
+            lines.push('You are meeting your chosen savings goal. Keep progress realistic and sustainable.');
+          }
+        } else {
+          lines.push('Income is zero, so savings percentage is unavailable. Set income before comparing savings.');
+        }
+
+        lines.push('A short purchase waiting period can help before optional spending decisions.');
+      }
+
+      lines.push('Recommendations are general educational guidance, not financial-product advice.');
+      return lines;
+    }
+
+    /* =========================================================================
+       6. CHART RENDERING (Chart.js 4.4.1)
+       ========================================================================= */
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+
+      const total = totalExpenses();
+      const pieCtx = document.getElementById('pieChartCanvas').getContext('2d');
+      const catBarCtx = document.getElementById('catBarCanvas').getContext('2d');
+      const monthlyCtx = document.getElementById('monthlyBarCanvas').getContext('2d');
+
+      // 1. Category Breakdown Pie / Donut Chart
+      const pieData = total > 0 ? tracker.expenses : [1, 1, 1, 1, 1, 1];
+      const pieColors = total > 0 ? CATEGORY_COLORS : CATEGORY_COLORS.map(() => '#e2e8f0');
+
+      if (pieChartInstance) pieChartInstance.destroy();
+      pieChartInstance = new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+          labels: CATEGORY_NAMES,
+          datasets: [{
+            data: pieData,
+            backgroundColor: pieColors,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '58%',
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 12, padding: 14, font: { family: 'Inter', size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  if (total === 0) return ` ${ctx.label}: Rs. 0.00 (0.0%)`;
+                  const val = tracker.expenses[ctx.dataIndex];
+                  const pct = ((val / total) * 100).toFixed(1);
+                  return ` ${ctx.label}: ${formatRs(val)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 2. Category Spending Ranking Horizontal Bar Graph
+      const ranked = CATEGORY_NAMES.map((name, idx) => ({
+        name,
+        amount: tracker.expenses[idx],
+        color: CATEGORY_COLORS[idx]
+      })).sort((a, b) => b.amount - a.amount);
+
+      if (catBarInstance) catBarInstance.destroy();
+      catBarInstance = new Chart(catBarCtx, {
+        type: 'bar',
+        data: {
+          labels: ranked.map(r => r.name),
+          datasets: [{
+            label: 'Spent (Rs.)',
+            data: ranked.map(r => r.amount),
+            backgroundColor: ranked.map(r => r.color),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${formatRs(ctx.parsed.x)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { callback: (v) => 'Rs. ' + v }
+            }
+          }
+        }
+      });
+
+      // 3. Monthly Comparison Bar Graph (Completed + Current Active Month)
+      const monthsList = tracker.completed.map(m => ({
+        label: m.label,
+        income: m.income,
+        budget: m.budget,
+        total: m.total,
+        savings: Math.max(0, m.income - m.total)
+      }));
+      monthsList.push({
+        label: 'Current Active',
+        income: tracker.income,
+        budget: tracker.budget,
+        total: total,
+        savings: Math.max(0, tracker.income - total)
+      });
+
+      if (monthlyBarInstance) monthlyBarInstance.destroy();
+      monthlyBarInstance = new Chart(monthlyCtx, {
+        type: 'bar',
+        data: {
+          labels: monthsList.map(m => m.label),
+          datasets: [
+            { label: 'Income', data: monthsList.map(m => m.income), backgroundColor: '#3b82f6', borderRadius: 4 },
+            { label: 'Budget Limit', data: monthsList.map(m => m.budget), backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'Total Expenses', data: monthsList.map(m => m.total), backgroundColor: '#ef4444', borderRadius: 4 },
+            { label: 'Net Savings', data: monthsList.map(m => m.savings), backgroundColor: '#10b981', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { family: 'Inter', size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: ${formatRs(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: (v) => 'Rs. ' + v }
+            }
+          }
+        }
+      });
+    }
+
+    /* =========================================================================
+       7. UI RENDERING & EVENT HANDLERS
+       ========================================================================= */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 3200);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function showConfirmDialog(title, htmlBody, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalBody').innerHTML = htmlBody;
+      pendingConfirmCallback = onConfirm;
+      openModal('confirmModal');
+    }
+
+    function renderAll() {
+      const total = totalExpenses();
+      const remaining = tracker.budget - total;
+      const saved = tracker.income - total;
+      const savPct = savingsPercent();
+
+      // KPI Cards
+      document.getElementById('kpiIncome').textContent = formatRs(tracker.income);
+      document.getElementById('kpiEmi').textContent = `EMI: ${formatRs(tracker.emi)}`;
+      document.getElementById('kpiBudget').textContent = formatRs(tracker.budget);
+      document.getElementById('kpiRemaining').textContent = `Remaining: ${formatRs(remaining)}`;
+      document.getElementById('kpiExpenses').textContent = formatRs(total);
+      document.getElementById('kpiHighest').textContent = total > 0
+        ? `Highest: ${CATEGORY_NAMES[highestCategoryIndex()]} (${formatRs(tracker.expenses[highestCategoryIndex()])})`
+        : 'Highest: None yet';
+      document.getElementById('kpiSaved').textContent = formatRs(saved);
+      document.getElementById('kpiSavingsPct').textContent = `${savPct.toFixed(2)}% (Goal: ${tracker.savingsGoalPercent.toFixed(2)}%)`;
+
+      // Budget Progress Bar
+      const fillEl = document.getElementById('budgetProgressFill');
+      const pillEl = document.getElementById('budgetStatusPill');
+      const textEl = document.getElementById('budgetProgressText');
+      if (tracker.budget <= 0) {
+        fillEl.style.width = '0%';
+        fillEl.style.background = 'var(--status-green)';
+        pillEl.className = 'status-pill status-green';
+        pillEl.textContent = 'No Budget';
+        textEl.textContent = 'No monthly budget set. Click "Setup Income & Budget" to configure.';
+      } else {
+        const pct = (total / tracker.budget) * 100.0;
+        fillEl.style.width = `${Math.min(100, pct).toFixed(1)}%`;
+        if (pct < 80.0) {
+          fillEl.style.background = 'var(--status-green)';
+          pillEl.className = 'status-pill status-green';
+          pillEl.textContent = 'On Track';
+          textEl.textContent = `${pct.toFixed(1)}% used (${formatRs(tracker.budget - total)} remaining). On track.`;
+        } else if (pct <= 100.0) {
+          fillEl.style.background = 'var(--status-amber)';
+          pillEl.className = 'status-pill status-amber';
+          pillEl.textContent = 'Approaching Limit';
+          textEl.textContent = `${pct.toFixed(1)}% used (${formatRs(tracker.budget - total)} remaining). Approaching the budget limit.`;
+        } else {
+          fillEl.style.background = 'var(--status-red)';
+          pillEl.className = 'status-pill status-red';
+          pillEl.textContent = 'Budget Exceeded';
+          textEl.textContent = `${pct.toFixed(1)}% used (${formatRs(total - tracker.budget)} over budget). Warning: budget exceeded!`;
+        }
+      }
+      document.getElementById('lastUpdateText').textContent = `Last update: ${tracker.lastUpdateDate || 'Never'}`;
+
+      // Reminder Banner check
+      const banner = document.getElementById('reminderBanner');
+      if (tracker.reminderEnabled && !reminderDismissed) {
+        const now = new Date();
+        const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        if (now.getDate() >= tracker.reminderDay && (!tracker.lastUpdateDate || !tracker.lastUpdateDate.startsWith(currentYM))) {
+          banner.style.display = 'flex';
+        } else {
+          banner.style.display = 'none';
+        }
+      } else {
+        banner.style.display = 'none';
+      }
+      document.getElementById('chkReminderEnabled').checked = Boolean(tracker.reminderEnabled);
+      document.getElementById('inpReminderDay').value = tracker.reminderDay || 25;
+
+      renderQuickCategories();
+      renderSummaryTable(total);
+      renderSavingsGoal();
+      renderRecommendations();
+      renderProjections();
+      renderExpenseLog();
+      renderAchievements();
+      renderCharts();
+    }
+
+    function renderQuickCategories() {
+      const grid = document.getElementById('quickCategoryGrid');
+      grid.innerHTML = CATEGORY_NAMES.map((name, idx) => `
+        <button type="button"
+          class="cat-btn ${selectedCategory === idx ? 'selected' : ''}"
+          data-cat-idx="${idx}"
+          style="--cat-color:${CATEGORY_COLORS[idx]}; --cat-bg:${CATEGORY_BG[idx]};">
+          <span class="cat-btn-name">
+            <span class="cat-dot" style="background:${CATEGORY_COLORS[idx]};"></span>
+            ${name}
+          </span>
+          <span class="cat-btn-total tabular">${formatRs(tracker.expenses[idx])}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderSummaryTable(total) {
+      const tbody = document.getElementById('summaryTableBody');
+      tbody.innerHTML = CATEGORY_NAMES.map((name, idx) => {
+        const spent = tracker.expenses[idx];
+        const share = total > 0 ? ((spent / total) * 100).toFixed(1) : '0.0';
+        const alloc = tracker.allocationActive ? formatRs(tracker.allocations[idx]) : '—';
+        return `
+          <tr>
+            <td><span class="cat-badge"><span class="cat-dot" style="background:${CATEGORY_COLORS[idx]}"></span>${name}</span></td>
+            <td class="text-right tabular">${alloc}</td>
+            <td class="text-right tabular">${formatRs(spent)}</td>
+            <td class="text-right tabular">${share}%</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSavingsGoal() {
+      const box = document.getElementById('goalDisplay');
+      const removeBtn = document.getElementById('btnRemoveGoal');
+      if (!tracker.savingsGoal.name) {
+        box.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">No savings goal is set. Click Edit to add one.</p>';
+        removeBtn.style.display = 'none';
+        return;
+      }
+      removeBtn.style.display = 'inline-flex';
+      const saved = Math.max(0, tracker.income - tracker.emi - totalExpenses());
+      const pct = tracker.savingsGoal.target > 0 ? (saved * 100.0) / tracker.savingsGoal.target : 0;
+      const barPct = Math.min(100, pct);
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:600; margin-bottom:4px;">
+          <span>${escapeHtml(tracker.savingsGoal.name)}</span>
+          <span class="tabular">${formatRs(tracker.savingsGoal.target)}</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+          Target Date: ${tracker.savingsGoal.targetDate || 'Not set'}
+        </div>
+        <div class="progress-track" style="height:8px;">
+          <div class="progress-fill" style="width:${barPct.toFixed(1)}%; background:var(--status-green);"></div>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary);" class="tabular">
+          Recorded estimated savings: ${formatRs(saved)} (${pct.toFixed(1)}% of target).
+          ${pct >= 100 ? 'Target reached!' : 'Progress is based on current recorded data.'}
+        </div>
+      `;
+    }
+
+    function renderRecommendations() {
+      const list = document.getElementById('recommendationsList');
+      list.innerHTML = generateRecommendations().map(line => `<li class="rec-item">${escapeHtml(line)}</li>`).join('');
+    }
+
+    function renderProjections() {
+      const container = document.getElementById('projectionsContainer');
+      if (tracker.income <= 0) {
+        container.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">Not enough data: enter monthly income, EMI, expenses, and a savings target first.</p>';
+        return;
+      }
+      const afterEmi = Math.max(0, tracker.income - tracker.emi);
+      const recordedSavings = Math.max(0, afterEmi - totalExpenses());
+      let target = tracker.plannedSavings > 0 ? tracker.plannedSavings : (afterEmi * tracker.savingsGoalPercent / 100.0);
+      let high = Math.max(target, recordedSavings);
+      if (high <= 0) high = afterEmi * 0.20;
+      const moderate = high * 0.70;
+      const spending = high * 0.40;
+
+      const rows = [
+        { name: 'High Saving', val: high },
+        { name: 'Moderate Saving', val: moderate },
+        { name: 'High Spending', val: spending }
+      ];
+
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th class="text-right">Monthly</th>
+                <th class="text-right">6 Months</th>
+                <th class="text-right">1 Year</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td><strong>${r.name}</strong></td>
+                  <td class="text-right tabular">${formatRs(r.val)}</td>
+                  <td class="text-right tabular">${formatRs(r.val * 6)}</td>
+                  <td class="text-right tabular">${formatRs(r.val * 12)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderExpenseLog() {
+      const search = document.getElementById('logSearch').value.trim().toLowerCase();
+      const catFilter = document.getElementById('logFilterCategory').value;
+      const monthFilter = document.getElementById('logFilterMonth').value;
+      const sortBy = document.getElementById('logSortBy').value;
+
+      // Sync month filter options dynamically
+      const monthSel = document.getElementById('logFilterMonth');
+      const existingMonths = new Set(tracker.items.map(i => i.monthTag));
+      const prevVal = monthFilter;
+      monthSel.innerHTML = '<option value="all">All Months</option><option value="current">Current Active Month</option>';
+      [...existingMonths].filter(m => m !== 'current').sort().reverse().forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        monthSel.appendChild(opt);
+      });
+      if ([...monthSel.options].some(o => o.value === prevVal)) monthSel.value = prevVal;
+
+      let filtered = tracker.items.filter(item => {
+        if (catFilter !== 'all' && item.category !== parseInt(catFilter, 10)) return false;
+        if (monthSel.value !== 'all' && item.monthTag !== monthSel.value) return false;
+        if (search && !item.note.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'date-desc') return new Date(b.timestamp) - new Date(a.timestamp) || b.id - a.id;
+        if (sortBy === 'date-asc') return new Date(a.timestamp) - new Date(b.timestamp) || a.id - b.id;
+        if (sortBy === 'amount-desc') return b.amount - a.amount;
+        if (sortBy === 'amount-asc') return a.amount - b.amount;
+        return 0;
+      });
+
+      document.getElementById('logCountSubtitle').textContent = `Showing ${filtered.length} of ${tracker.items.length} entries`;
+      const tbody = document.getElementById('expenseLogBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:24px;">No matching expense entries found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr>
+          <td class="tabular">#${item.id}</td>
+          <td class="tabular">${formatDateTime(item.timestamp)}</td>
+          <td class="tabular">${item.monthTag === 'current' ? 'Active' : escapeHtml(item.monthTag)}</td>
+          <td><span class="cat-badge"><span class="cat-dot" style="background:${CATEGORY_COLORS[item.category]}"></span>${CATEGORY_NAMES[item.category]}</span></td>
+          <td>${escapeHtml(item.note)}</td>
+          <td class="text-right tabular"><strong>${formatRs(item.amount)}</strong></td>
+          <td class="text-right" style="white-space:nowrap;">
+            <button type="button" class="btn btn-sm" data-edit-id="${item.id}">Edit</button>
+            <button type="button" class="btn btn-sm btn-danger" data-delete-id="${item.id}">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAchievements() {
+      const budgetStreak = consecutiveWithinBudget();
+      const coreRules = [
+        'Recorded data confirms one or more expense entries.',
+        `${Math.min(6, budgetStreak)} / 6 consecutive confirmed within-budget months.`,
+        `6 consecutive confirmed within-budget months meeting ${tracker.savingsGoalPercent.toFixed(2)}% savings.`
+      ];
+      const funRules = [
+        'Record at least one expense.',
+        '3 recent confirmed months meeting the savings target.',
+        'Save a reviewed category allocation plan.'
+      ];
+
+      document.getElementById('coreBadgesGrid').innerHTML = BADGE_NAMES.map((name, idx) => `
+        <div class="badge-card ${tracker.earnedBadges[idx] ? 'earned' : ''}">
+          <div class="badge-header">
+            <span class="badge-name">${name}</span>
+            <span class="status-pill ${tracker.earnedBadges[idx] ? 'status-green' : 'status-amber'}">
+              ${tracker.earnedBadges[idx] ? 'EARNED' : 'Locked'}
+            </span>
+          </div>
+          <p style="font-size:12px; color:var(--text-secondary);">${coreRules[idx]}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('funBadgesGrid').innerHTML = FUN_BADGE_NAMES.map((name, idx) => `
+        <div class="badge-card ${tracker.funBadges[idx] ? 'earned' : ''}">
+          <div class="badge-header">
+            <span class="badge-name">${name}</span>
+            <span class="status-pill ${tracker.funBadges[idx] ? 'status-green' : 'status-amber'}">
+              ${tracker.funBadges[idx] ? 'EARNED' : 'Locked'}
+            </span>
+          </div>
+          <p style="font-size:12px; color:var(--text-secondary);">${funRules[idx]}</p>
+        </div>
+      `).join('');
+
+      // Completed Months Table
+      document.getElementById('completedCountSubtitle').textContent = `${tracker.completed.length} months recorded`;
+      const mBody = document.getElementById('completedMonthsBody');
+      if (tracker.completed.length === 0) {
+        mBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:20px;">No confirmed months yet.</td></tr>';
+      } else {
+        mBody.innerHTML = [...tracker.completed].reverse().map(m => `
+          <tr>
+            <td class="tabular"><strong>${escapeHtml(m.label)}</strong></td>
+            <td class="text-right tabular">${formatRs(m.total)}</td>
+            <td class="text-right tabular">${m.savingsPercent.toFixed(2)}%</td>
+            <td><span class="status-pill ${m.withinBudget ? 'status-green' : 'status-red'}">${m.withinBudget ? 'Within Budget' : 'Over Budget'}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      // Six-Month Local Leaderboard
+      let localWithin = 0;
+      for (let i = tracker.completed.length - 1, count = 0; i >= 0 && count < 6; i--, count++) {
+        if (tracker.completed[i].withinBudget) localWithin++;
+      }
+      let localBadges = 0;
+      for (let i = 0; i < 3; i++) {
+        if (tracker.earnedBadges[i]) localBadges++;
+        if (tracker.funBadges[i]) localBadges++;
+      }
+      const board = [
+        { name: 'Sample: Maya', within: 5, badges: 4 },
+        { name: 'Sample: Rahul', within: 4, badges: 5 },
+        { name: 'Sample: Noor', within: 3, badges: 3 },
+        { name: 'Sample: Alex', within: 2, badges: 2 },
+        { name: 'Sample: Dev', within: 1, badges: 1 },
+        { name: 'This local user', within: localWithin, badges: localBadges, isLocal: true }
+      ].sort((a, b) => (b.within - a.within) || (b.badges - a.badges));
+
+      document.getElementById('leaderboardBody').innerHTML = board.map((u, i) => `
+        <tr style="${u.isLocal ? 'background:#eff6ff; font-weight:600;' : ''}">
+          <td class="tabular">#${i + 1}</td>
+          <td>${u.name}</td>
+          <td class="text-right tabular">${u.within} / 6</td>
+          <td class="text-right tabular">${u.badges}</td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================================
+       8. EVENT LISTENERS & INITIALIZATION
+       ========================================================================= */
+    function addExpenseRecord(categoryIdx, amount, noteText) {
+      if (tracker.expenses[categoryIdx] + amount > MAX_MONEY) {
+        showToast('That entry would make a category total too large.', 'error');
+        return false;
+      }
+      tracker.items.push({
+        id: tracker.nextItemId++,
+        timestamp: new Date().toISOString(),
+        monthTag: 'current',
+        category: categoryIdx,
+        note: noteText,
+        amount
+      });
+      syncExpensesFromItems();
+      if (!tracker.firstExpense) {
+        tracker.firstExpense = 1;
+        showToast('First expense recorded!', 'success');
+      }
+      tracker.lastUpdateDate = getTodayYYYYMMDD();
+      updateAchievements();
+      saveToLocalStorage();
+      renderAll();
+      return true;
+    }
+
+    function initApp() {
+      loadFromLocalStorage();
+
+      // Populate category dropdowns
+      const logCat = document.getElementById('logFilterCategory');
+      const editCat = document.getElementById('editExpCat');
+      CATEGORY_NAMES.forEach((name, idx) => {
+        logCat.add(new Option(name, idx));
+        editCat.add(new Option(name, idx));
+      });
+
+      // Populate setup allocation inputs
+      const allocGrid = document.getElementById('allocInputsGrid');
+      allocGrid.innerHTML = CATEGORY_NAMES.map((name, idx) => `
+        <div>
+          <label class="form-label" for="alloc_${idx}">${name} (Rs.)</label>
+          <input type="number" id="alloc_${idx}" class="form-control tabular" step="0.01" min="0" value="0" />
+        </div>
+      `).join('');
+
+      // Default month label for Complete Month input
+      const now = new Date();
+      document.getElementById('completeMonthLabel').value =
+        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      // Tab Switching
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-tab').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+          if (btn.dataset.tab === 'analytics') renderCharts();
+        });
+      });
+
+      // Modal close buttons
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      document.getElementById('btnConfirmProceed').addEventListener('click', () => {
+        closeModal('confirmModal');
+        if (typeof pendingConfirmCallback === 'function') {
+          const cb = pendingConfirmCallback;
+          pendingConfirmCallback = null;
+          cb();
+        }
+      });
+
+      // Quick Category Selection
+      document.getElementById('quickCategoryGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cat-idx]');
+        if (!btn) return;
+        selectedCategory = parseInt(btn.dataset.catIdx, 10);
+        renderQuickCategories();
+      });
+
+      // Quick Preset Amount Chips
+      document.getElementById('presetChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-amount]');
+        if (!chip) return;
+        const amt = parseFloat(chip.dataset.amount);
+        const customNote = document.getElementById('expNote').value.trim();
+        const note = customNote || `Quick ${CATEGORY_NAMES[selectedCategory]}`;
+        if (addExpenseRecord(selectedCategory, amt, note)) {
+          showToast(`Added ${formatRs(amt)} to ${CATEGORY_NAMES[selectedCategory]}.`, 'success');
+        }
+      });
+
+      // Custom Add Expense Form
+      document.getElementById('addExpenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors(e.target);
+        const noteEl = document.getElementById('expNote');
+        const amtEl = document.getElementById('expAmount');
+        const note = noteEl.value.trim();
+        let valid = true;
+
+        if (!note) {
+          setFieldError(noteEl, document.getElementById('errExpNote'), 'Input cannot be empty.');
+          valid = false;
+        }
+        const amtRes = validateNumberRange(amtEl.value, 0.01, MAX_MONEY);
+        if (!amtRes.ok) {
+          setFieldError(amtEl, document.getElementById('errExpAmount'), amtRes.msg);
+          valid = false;
+        }
+        if (!valid) return;
+
+        if (addExpenseRecord(selectedCategory, amtRes.value, note)) {
+          showToast(`Added ${formatRs(amtRes.value)} to ${CATEGORY_NAMES[selectedCategory]}.`, 'success');
+          noteEl.value = '';
+          amtEl.value = '';
+        }
+      });
+
+      // Setup Modal Handlers
+      const updateSetupLivePreview = () => {
+        const inc = parseFloat(document.getElementById('setupIncome').value) || 0;
+        const emi = parseFloat(document.getElementById('setupEmi').value) || 0;
+        const afterEmi = inc - emi;
+        document.getElementById('setupAfterEmiInfo').textContent =
+          `Calculation: income ${formatRs(inc)} - EMI ${formatRs(emi)} = ${formatRs(afterEmi)} after EMI.`;
+
+        const mode = document.getElementById('setupSavingsMode').value;
+        const val = parseFloat(document.getElementById('setupSavingsVal').value) || 0;
+        const planned = mode === '1' ? (Math.max(0, afterEmi) * val / 100.0) : val;
+        const available = afterEmi - planned;
+        document.getElementById('setupAvailableInfo').textContent =
+          `Amount available for other spending: ${formatRs(available)}`;
+      };
+
+      ['setupIncome', 'setupEmi', 'setupSavingsVal', 'setupSavingsMode'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+          const mode = document.getElementById('setupSavingsMode').value;
+          document.getElementById('lblSavingsVal').textContent =
+            mode === '1' ? 'Savings Percentage (0–100%)' : 'Fixed Planned Savings (Rs.)';
+          updateSetupLivePreview();
+        });
+      });
+
+      document.getElementById('setupAllocToggle').addEventListener('change', (e) => {
+        document.getElementById('setupAllocFields').style.display = e.target.checked ? 'block' : 'none';
+      });
+
+      document.getElementById('btnOpenSetup').addEventListener('click', () => {
+        clearErrors(document.getElementById('setupForm'));
+        document.getElementById('setupIncome').value = tracker.income;
+        document.getElementById('setupEmi').value = tracker.emi;
+        document.getElementById('setupSavingsMode').value = '1';
+        document.getElementById('lblSavingsVal').textContent = 'Savings Percentage (0–100%)';
+        document.getElementById('setupSavingsVal').value = tracker.savingsGoalPercent;
+        document.getElementById('setupBudget').value = tracker.budget;
+        document.getElementById('setupAllocToggle').checked = Boolean(tracker.allocationActive);
+        document.getElementById('setupAllocFields').style.display = tracker.allocationActive ? 'block' : 'none';
+        for (let i = 0; i < CATEGORIES; i++) {
+          document.getElementById(`alloc_${i}`).value = tracker.allocations[i] || 0;
+        }
+        updateSetupLivePreview();
+        openModal('setupModal');
+      });
+
+      document.getElementById('setupForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors(e.target);
+
+        const incRes = validateNumberRange(document.getElementById('setupIncome').value, 0, MAX_MONEY);
+        const emiRes = validateNumberRange(document.getElementById('setupEmi').value, 0, MAX_MONEY);
+        if (!incRes.ok) { setFieldError(document.getElementById('setupIncome'), document.getElementById('errSetupIncome'), incRes.msg); return; }
+        if (!emiRes.ok) { setFieldError(document.getElementById('setupEmi'), document.getElementById('errSetupEmi'), emiRes.msg); return; }
+
+        if (emiRes.value > incRes.value) {
+          setFieldError(document.getElementById('setupEmi'), document.getElementById('errSetupEmi'), 'Warning: EMI is higher than income. No allocation can be created safely.');
+          return;
+        }
+
+        const afterEmi = incRes.value - emiRes.value;
+        const mode = document.getElementById('setupSavingsMode').value;
+        let plannedSavings = 0;
+        let goalPct = 0;
+
+        if (mode === '1') {
+          const pctRes = validateNumberRange(document.getElementById('setupSavingsVal').value, 0, 100);
+          if (!pctRes.ok) { setFieldError(document.getElementById('setupSavingsVal'), document.getElementById('errSetupSavingsVal'), pctRes.msg); return; }
+          goalPct = pctRes.value;
+          plannedSavings = afterEmi * goalPct / 100.0;
+        } else {
+          const savRes = validateNumberRange(document.getElementById('setupSavingsVal').value, 0, afterEmi);
+          if (!savRes.ok) { setFieldError(document.getElementById('setupSavingsVal'), document.getElementById('errSetupSavingsVal'), savRes.msg); return; }
+          plannedSavings = savRes.value;
+          goalPct = afterEmi > 0 ? (plannedSavings * 100.0 / afterEmi) : 0.0;
+        }
+
+        const available = afterEmi - plannedSavings;
+        const budRes = validateNumberRange(document.getElementById('setupBudget').value, 0, available);
+        if (!budRes.ok) { setFieldError(document.getElementById('setupBudget'), document.getElementById('errSetupBudget'), budRes.msg); return; }
+
+        let finalBudget = budRes.value;
+        let allocActive = 0;
+        const newAllocs = [0, 0, 0, 0, 0, 0];
+
+        if (document.getElementById('setupAllocToggle').checked) {
+          let totalAlloc = 0;
+          for (let i = 0; i < CATEGORIES; i++) {
+            const aRes = validateNumberRange(document.getElementById(`alloc_${i}`).value, 0, available);
+            if (!aRes.ok) {
+              setFieldError(document.getElementById(`alloc_${i}`), document.getElementById('errSetupAlloc'), `${CATEGORY_NAMES[i]}: ${aRes.msg}`);
+              return;
+            }
+            newAllocs[i] = aRes.value;
+            totalAlloc += aRes.value;
+          }
+          if (totalAlloc > available) {
+            setFieldError(null, document.getElementById('errSetupAlloc'), `Requested allocations total ${formatRs(totalAlloc)}, exceeding ${formatRs(available)} available.`);
+            return;
+          }
+          allocActive = 1;
+          finalBudget = totalAlloc;
+        }
+
+        tracker.income = incRes.value;
+        tracker.emi = emiRes.value;
+        tracker.plannedSavings = plannedSavings;
+        tracker.savingsGoalPercent = goalPct;
+        tracker.budget = finalBudget;
+        tracker.allocationActive = allocActive;
+        tracker.allocations = newAllocs;
+
+        updateAchievements();
+        saveToLocalStorage();
+        renderAll();
+        closeModal('setupModal');
+        showToast('Setup saved: income, EMI, budget, and planned savings updated.', 'success');
+      });
+
+      // Complete Month Form
+      document.getElementById('completeMonthForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors(e.target);
+        const inp = document.getElementById('completeMonthLabel');
+        const label = inp.value.trim();
+
+        if (!validMonthLabel(label)) {
+          setFieldError(inp, document.getElementById('errCompleteMonth'), 'Invalid month label. Use YYYY-MM with a month from 01 to 12.');
+          return;
+        }
+        if (tracker.completed.some(m => m.label === label)) {
+          setFieldError(inp, document.getElementById('errCompleteMonth'), 'That month is already marked complete.');
+          return;
+        }
+
+        const total = totalExpenses();
+        const savPct = savingsPercent();
+        showConfirmDialog(
+          `Complete Month ${label}?`,
+          `<p>Confirming will record <strong>${label}</strong> with Total Expenses of <strong>${formatRs(total)}</strong> (Savings: <strong>${savPct.toFixed(2)}%</strong>) and reset current category totals for the next month.</p>`,
+          () => {
+            if (tracker.completed.length >= MAX_MONTHS) tracker.completed.shift();
+            tracker.completed.push({
+              label,
+              income: tracker.income,
+              emi: tracker.emi,
+              budget: tracker.budget,
+              total,
+              savingsPercent: savPct,
+              withinBudget: (tracker.budget >= 0 && total <= tracker.budget) ? 1 : 0
+            });
+            tracker.items.forEach(item => {
+              if (item.monthTag === 'current') item.monthTag = label;
+            });
+            tracker.expenses = [0, 0, 0, 0, 0, 0];
+            tracker.lastUpdateDate = getTodayYYYYMMDD();
+            updateAchievements();
+            saveToLocalStorage();
+            renderAll();
+            showToast(`Month ${label} confirmed complete and totals reset.`, 'success');
+          }
+        );
+      });
+
+      // Expense Log Search, Filter, Sort & Row Actions
+      ['logSearch', 'logFilterCategory', 'logFilterMonth', 'logSortBy'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderExpenseLog);
+        document.getElementById(id).addEventListener('change', renderExpenseLog);
+      });
+
+      document.getElementById('expenseLogBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-id]');
+        const delBtn = e.target.closest('[data-delete-id]');
+        if (editBtn) {
+          const id = parseInt(editBtn.dataset.editId, 10);
+          const item = tracker.items.find(x => x.id === id);
+          if (!item) return;
+          clearErrors(document.getElementById('editExpenseForm'));
+          document.getElementById('editExpId').value = item.id;
+          document.getElementById('editExpCat').value = item.category;
+          document.getElementById('editExpNote').value = item.note;
+          document.getElementById('editExpAmount').value = item.amount;
+          openModal('editExpenseModal');
+        } else if (delBtn) {
+          const id = parseInt(delBtn.dataset.deleteId, 10);
+          const item = tracker.items.find(x => x.id === id);
+          if (!item) return;
+          showConfirmDialog(
+            'Delete Expense Entry?',
+            `<p>Delete <strong>${escapeHtml(item.note)}</strong> (${formatRs(item.amount)}) from ${CATEGORY_NAMES[item.category]}?</p>`,
+            () => {
+              tracker.items = tracker.items.filter(x => x.id !== id);
+              syncExpensesFromItems();
+              saveToLocalStorage();
+              renderAll();
+              showToast('Expense entry deleted.', 'warn');
+            }
+          );
+        }
+      });
+
+      document.getElementById('editExpenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors(e.target);
+        const id = parseInt(document.getElementById('editExpId').value, 10);
+        const item = tracker.items.find(x => x.id === id);
+        if (!item) return;
+
+        const noteEl = document.getElementById('editExpNote');
+        const amtEl = document.getElementById('editExpAmount');
+        const note = noteEl.value.trim();
+        let valid = true;
+
+        if (!note) {
+          setFieldError(noteEl, document.getElementById('errEditExpNote'), 'Input cannot be empty.');
+          valid = false;
+        }
+        const amtRes = validateNumberRange(amtEl.value, 0.01, MAX_MONEY);
+        if (!amtRes.ok) {
+          setFieldError(amtEl, document.getElementById('errEditExpAmount'), amtRes.msg);
+          valid = false;
+        }
+        if (!valid) return;
+
+        item.category = parseInt(document.getElementById('editExpCat').value, 10);
+        item.note = note;
+        item.amount = amtRes.value;
+        syncExpensesFromItems();
+        saveToLocalStorage();
+        renderAll();
+        closeModal('editExpenseModal');
+        showToast('Expense entry updated.', 'success');
+      });
+
+      // Savings Goal Handlers
+      document.getElementById('btnEditGoal').addEventListener('click', () => {
+        clearErrors(document.getElementById('goalForm'));
+        document.getElementById('goalName').value = tracker.savingsGoal.name || '';
+        document.getElementById('goalTarget').value = tracker.savingsGoal.target || '';
+        document.getElementById('goalDate').value = tracker.savingsGoal.targetDate || '';
+        openModal('goalModal');
+      });
+
+      document.getElementById('btnRemoveGoal').addEventListener('click', () => {
+        tracker.savingsGoal = { name: '', target: 0, targetDate: '' };
+        saveToLocalStorage();
+        renderAll();
+        showToast('Savings goal removed.', 'warn');
+      });
+
+      document.getElementById('goalForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors(e.target);
+        const nameEl = document.getElementById('goalName');
+        const targetEl = document.getElementById('goalTarget');
+        const dateEl = document.getElementById('goalDate');
+        const name = nameEl.value.trim();
+        const dateStr = dateEl.value.trim();
+        let valid = true;
+
+        if (!name) {
+          setFieldError(nameEl, document.getElementById('errGoalName'), 'Input cannot be empty.');
+          valid = false;
+        }
+        const targetRes = validateNumberRange(targetEl.value, 1.0, MAX_MONEY);
+        if (!targetRes.ok) {
+          setFieldError(targetEl, document.getElementById('errGoalTarget'), targetRes.msg);
+          valid = false;
+        }
+        if (dateStr && !validMonthLabel(dateStr)) {
+          setFieldError(dateEl, document.getElementById('errGoalDate'), 'Use YYYY-MM format or leave blank.');
+          valid = false;
+        }
+        if (!valid) return;
+
+        tracker.savingsGoal = { name, target: targetRes.value, targetDate: dateStr };
+        saveToLocalStorage();
+        renderAll();
+        closeModal('goalModal');
+        showToast('Savings goal saved.', 'success');
+      });
+
+      // Reminder Handlers
+      document.getElementById('btnSaveReminder').addEventListener('click', () => {
+        const errEl = document.getElementById('errReminderDay');
+        errEl.classList.remove('visible');
+        const dayInp = document.getElementById('inpReminderDay');
+        dayInp.classList.remove('is-invalid');
+        const enabled = document.getElementById('chkReminderEnabled').checked ? 1 : 0;
+
+        if (enabled) {
+          const dayRes = validateNumberRange(dayInp.value, 1, 28, true);
+          if (!dayRes.ok) {
+            setFieldError(dayInp, errEl, dayRes.msg);
+            return;
+          }
+          tracker.reminderDay = dayRes.value;
+        }
+        tracker.reminderDay = parseInt(dayInp.value, 10) || 25;
+        tracker.reminderEnabled = enabled;
+        reminderDismissed = false;
+        saveToLocalStorage();
+        renderAll();
+        showToast('Reminder preference saved.', 'success');
+      });
+
+      document.getElementById('btnDismissReminder').addEventListener('click', () => {
+        reminderDismissed = true;
+        document.getElementById('reminderBanner').style.display = 'none';
+      });
+
+      // File Import / Export / Reset
+      document.getElementById('btnExportTxt').addEventListener('click', () => {
+        downloadFile('expense_tracker.txt', serializeTrackerTxt(), 'text/plain;charset=utf-8');
+        showToast('Saved to expense_tracker.txt (C-compatible format).', 'success');
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', exportCsvReport);
+      document.getElementById('btnExportReport').addEventListener('click', exportSummaryReportTxt);
+
+      document.getElementById('btnImportTxt').addEventListener('click', () => {
+        document.getElementById('fileImportTxt').click();
+      });
+
+      document.getElementById('fileImportTxt').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          tracker = parseTrackerTxt(reader.result);
+          updateAchievements();
+          saveToLocalStorage();
+          renderAll();
+          showToast('Saved tracker data loaded from .txt file.', 'success');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnResetAll').addEventListener('click', () => {
+        showConfirmDialog(
+          'Reset All Tracker Data?',
+          '<p>This will clear all saved income, budget, itemized expenses, completed months, and badges from local storage.</p>',
+          () => {
+            tracker = createDefaultTracker();
+            saveToLocalStorage();
+            renderAll();
+            showToast('All tracker data reset to defaults.', 'warn');
+          }
+        );
+      });
+
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
