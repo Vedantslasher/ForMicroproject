@@ -1,0 +1,317 @@
+Optimized tool selection## What was lacking earlier
+
+The project’s earlier C implementation had seven major defects:
+
+1. **Savings ignored EMI**
+   - Savings was calculated as `income - expenses`.
+   - Savings percentage was compared against a target based on `income - EMI`.
+   - This caused inconsistent terminal output, reports, completed-month history, and achievement comparisons.
+
+2. **No non-finite input protection**
+   - `strtod()` accepts strings such as `nan`, `inf`, and `-inf`.
+   - They could pass the existing range checks and contaminate totals and save files.
+
+3. **Empty months could earn badges**
+   - A month with no setup, no budget, and no expenses could still produce `withinBudget = true`.
+   - It could advance the Budget Ninja or Financial Legend streaks.
+
+4. **Blank goal dates were rejected**
+   - The general `readLine()` helper always required non-empty input.
+   - There was no separate optional-line input mode.
+
+5. **Savings-goal menu choices were too permissive**
+   - Input such as `7` did not match 0 or 2, so the code incorrectly treated it as edit mode.
+
+6. **EOF was not propagated correctly**
+   - Nested input loops could receive EOF repeatedly.
+   - The source sometimes cleared EOF or treated EOF like invalid typed input.
+
+7. **Saved numeric data was insufficiently validated**
+   - The loader accepted malformed numeric values more permissively.
+   - It could load `nan`, `inf`, negative values, or out-of-range values into calculations.
+
+The report had also not been updated after testing: it still showed 14/21 passing, described the fixes as suggestions, and retained the stale TC-15 through TC-21 failure evidence.
+
+## Major C-source changes
+
+### 1. Shared EMI-aware savings calculation
+
+Added shared functions conceptually equivalent to:
+
+```c
+static double savingsAmount(const Tracker *tracker)
+{
+    if (tracker->income <= 0.0)
+        return 0.0;
+
+    double afterEmi = tracker->income - tracker->emi;
+    if (afterEmi <= 0.0)
+        return 0.0;
+
+    double amount = afterEmi - totalExpenses(tracker);
+    return amount > 0.0 ? amount : 0.0;
+}
+
+static double savingsPercent(const Tracker *tracker)
+{
+    if (tracker->income <= 0.0)
+        return 0.0;
+
+    double afterEmi = tracker->income - tracker->emi;
+    if (afterEmi <= 0.0)
+        return 0.0;
+
+    return savingsAmount(tracker) * 100.0 / afterEmi;
+}
+```
+
+This ensures:
+
+- Savings amount is based on `income - EMI - expenses`.
+- The percentage uses `income - EMI` as its denominator.
+- Negative savings are displayed as zero rather than a negative saving.
+- Zero income safely produces zero savings and 0%.
+- The same result is reused by the summary, analysis, recommendations, saved report, completed months, leaderboard calculations, goal progress, and badge checks.
+
+The summary no longer calculates:
+
+```c
+tracker->income - totalExpenses(tracker)
+```
+
+independently.
+
+### 2. Finite numeric validation
+
+Added:
+
+```c
+#include <math.h>
+```
+
+and used `isfinite()` in numeric input validation:
+
+```c
+if (errno != 0 ||
+    end == text ||
+    *end != '\0' ||
+    !isfinite(number))
+{
+    printf("Please enter a valid number, for example 250.50.\n");
+    continue;
+}
+```
+
+This rejects:
+
+- `nan`
+- `inf`
+- `-inf`
+- Conversion overflow
+- Trailing characters
+- Values outside the permitted range
+
+Normal invalid typed input still retries.
+
+### 3. EOF-aware input helpers
+
+The input helpers now distinguish:
+
+- Success
+- Invalid typed input
+- Blank input
+- End-of-file
+- Read failure
+
+For example:
+
+```c
+static int readLine(...)
+{
+    if (fgets(text, size, stdin) == NULL) {
+        if (feof(stdin))
+            return -1;
+
+        clearerr(stdin);
+        return 0;
+    }
+
+    // normal validation...
+}
+```
+
+The integer and double helpers now return `-1` for EOF instead of continuing the loop.
+
+The main menu propagates EOF and exits cleanly:
+
+```c
+int inputStatus =
+    readIntRange("Enter your choice (1-11): ", 1, 11, 0, &choice);
+
+if (inputStatus < 0)
+    break;
+```
+
+EOF from nested prompts also propagates back to the calling menu operation.
+
+### 4. Optional goal dates
+
+Added a dedicated `readOptionalLine()` helper that does not print “Input cannot be empty” for a blank line.
+
+The goal-date flow now:
+
+- Accepts an empty line.
+- Stores an empty date as “Not set”.
+- Validates a supplied date using the existing `validMonthLabel()` format check.
+- Rejects invalid dates such as `2026-13`.
+- Re-prompts until the date is valid or blank.
+
+### 5. Strict savings-goal menu choices
+
+The savings-goal menu now loops until it receives exactly:
+
+- `0` — back
+- `1` — edit
+- `2` — remove
+
+Input such as `7` now produces:
+
+```text
+Invalid choice. Enter 0, 1, or 2.
+```
+
+It does not enter edit mode or remove the goal.
+
+### 6. Valid-month eligibility
+
+The setup state now includes:
+
+```c
+int setupComplete;
+```
+
+When setup is completed, it is marked as valid.
+
+A completed month only counts toward within-budget achievements when:
+
+- Setup was completed.
+- Income is positive.
+- Budget is positive.
+- Expenses were actually recorded.
+- Total expenses do not exceed the budget.
+
+The completed-month calculation now uses:
+
+```c
+month->withinBudget =
+    tracker->setupComplete &&
+    tracker->budget > 0.0 &&
+    tracker->income > 0.0 &&
+    total > 0.0 &&
+    total <= tracker->budget;
+```
+
+The streak calculation separately revalidates month data. This prevents loaded or manually created invalid month records from advancing the streak.
+
+Financial Legend also validates the stored month’s:
+
+- Within-budget flag
+- Positive income
+- Positive budget
+- Positive expenses
+- Savings percentage against the configured goal
+
+### 7. Malformed save-file protection
+
+Added a finite saved-number parser:
+
+```c
+static int parseSavedDouble(
+    const char *text,
+    double minimum,
+    double maximum,
+    double *value)
+{
+    char *end;
+    errno = 0;
+
+    double number = strtod(text, &end);
+
+    if (errno != 0 ||
+        end == text ||
+        *end != '\0' ||
+        !isfinite(number) ||
+        number < minimum ||
+        number > maximum)
+    {
+        return 0;
+    }
+
+    *value = number;
+    return 1;
+}
+```
+
+Saved fields now validate:
+
+- Income
+- EMI
+- Budget
+- Goal percentage
+- Planned savings
+- Savings-goal target
+- Expenses
+- Allocations
+- Completed-month values
+
+Invalid saved values:
+
+- Are not loaded into calculations.
+- Produce an ignored-value warning where appropriate.
+- Fall back to safely initialized defaults.
+
+Older valid month format, when an EMI value is absent, remains supported.
+
+## Report changes
+
+The report update addressed:
+
+- Pass/fail status for TC-15 through TC-21.
+- The old 14/21 pass rate.
+- Old defect-causes-and-suggested-fixes wording.
+- Stale statements saying the defects remained present.
+- Stale statements saying loaded saved values were not validated.
+- Future-scope text that said to fix the seven defects.
+- Section 6.3 so it describes the fixed and retested state.
+- Appendix C reproduction and test evidence expectations.
+- The project copy was saved as MicroProjectReport.pdf.
+
+## Regression coverage added
+
+The following cases were covered:
+
+- `nan` expense input
+- `inf` expense input
+- `-inf` expense input
+- EMI-aware savings in terminal output
+- EMI-aware savings in `expense_report.txt`
+- Completion of a month with no setup or expenses
+- Blank savings-goal date
+- Valid `YYYY-MM` savings-goal date
+- Invalid goal date
+- Invalid goal-menu choice followed by valid choice
+- EOF from the main menu
+- EOF from the savings-goal prompt
+- Malformed saved numeric values
+- Malformed save records that must safely fall back to defaults
+
+## Files changed or added during the work
+
+- CMicroproject.c — corrected C implementation
+- MicroProjectReport.pdf — updated report in the project folder
+- MicroProjectReport_updated.pdf — updated download copy
+- test_tracker.py / test_tracker_final.py — test harnesses created during verification
+- update_report.py / finish_report.py — report-update scripts
+- expense_tracker.exe — rebuilt executable
+
+The final direct malformed-save regression confirmed safe recovery with a warning and zeroed/safe fallback values.
