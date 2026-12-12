@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <time.h>
+#include <math.h>
 
 #define CATEGORIES 6
 #define MAX_MONTHS 60
@@ -63,6 +64,7 @@ typedef struct {
     int reminderEnabled;
     int reminderDay;
     char lastUpdateDate[MAX_NAME];
+    int setupComplete;
 } Tracker;
 
 /* ===== Basic input helpers ===== */
@@ -91,7 +93,12 @@ static int readLine(const char *prompt, char *text, size_t size)
 
     if (fgets(text, (int)size, stdin) == NULL) {
         text[0] = '\0';
+        if (feof(stdin)) {
+            printf("End of input received. Exiting cleanly.\n");
+            return -1;
+        }
         clearerr(stdin);
+        printf("Input could not be read. Please try again.\n");
         return 0;
     }
 
@@ -106,15 +113,33 @@ static int readLine(const char *prompt, char *text, size_t size)
     return 1;
 }
 
+static int readOptionalLine(const char *prompt, char *text, size_t size)
+{
+    printf("%s", prompt);
+    if (fgets(text, (int)size, stdin) == NULL) {
+        text[0] = '\0';
+        if (feof(stdin)) {
+            printf("End of input received. Exiting cleanly.\n");
+            return -1;
+        }
+        clearerr(stdin);
+        printf("Input could not be read. Please try again.\n");
+        return 0;
+    }
+    text[strcspn(text, "\n\r")] = '\0';
+    trim(text);
+    return 1;
+}
+
 static int readIntRange(const char *prompt, int minimum, int maximum,
                         int allowCancel, int *value)
 {
     char text[100];
 
     for (;;) {
-        if (!readLine(prompt, text, sizeof(text))) {
-            continue;
-        }
+        int status = readLine(prompt, text, sizeof(text));
+        if (status < 0) return -1;
+        if (status == 0) continue;
 
         char *end;
         errno = 0;
@@ -147,15 +172,15 @@ static int readDoubleRange(const char *prompt, double minimum, double maximum,
     char text[100];
 
     for (;;) {
-        if (!readLine(prompt, text, sizeof(text))) {
-            continue;
-        }
+        int status = readLine(prompt, text, sizeof(text));
+        if (status < 0) return -1;
+        if (status == 0) continue;
 
         char *end;
         errno = 0;
         double number = strtod(text, &end);
 
-        if (errno != 0 || end == text || *end != '\0') {
+        if (errno != 0 || end == text || *end != '\0' || !isfinite(number)) {
             printf("Please enter a valid number, for example 250.50.\n");
             continue;
         }
@@ -177,6 +202,9 @@ static int readDoubleRange(const char *prompt, double minimum, double maximum,
 }
 
 /* ===== File handling ===== */
+
+static int validMonthLabel(const char *label);
+static int parseSavedDouble(const char *text, double minimum, double maximum, double *value);
 
 static int loadTracker(Tracker *tracker)
 {
@@ -202,15 +230,25 @@ static int loadTracker(Tracker *tracker)
         if (strncmp(line, "VERSION=", 8) == 0) {
             dataLines++;
         } else if (strncmp(line, "INCOME=", 7) == 0) {
-            sscanf(line + 7, "%lf", &tracker->income);
+            double value;
+            if (parseSavedDouble(line + 7, 0.0, MAX_MONEY, &value)) tracker->income = value;
+            else printf("Warning: invalid saved INCOME value was ignored.\n");
         } else if (strncmp(line, "EMI=", 4) == 0) {
-            sscanf(line + 4, "%lf", &tracker->emi);
+            double value;
+            if (parseSavedDouble(line + 4, 0.0, MAX_MONEY, &value)) tracker->emi = value;
+            else printf("Warning: invalid saved EMI value was ignored.\n");
         } else if (strncmp(line, "BUDGET=", 7) == 0) {
-            sscanf(line + 7, "%lf", &tracker->budget);
+            double value;
+            if (parseSavedDouble(line + 7, 0.0, MAX_MONEY, &value)) tracker->budget = value;
+            else printf("Warning: invalid saved BUDGET value was ignored.\n");
         } else if (strncmp(line, "GOAL_PERCENT=", 13) == 0) {
-            sscanf(line + 13, "%lf", &tracker->savingsGoalPercent);
+            double value;
+            if (parseSavedDouble(line + 13, 0.0, 100.0, &value)) tracker->savingsGoalPercent = value;
+            else printf("Warning: invalid saved GOAL_PERCENT value was ignored.\n");
         } else if (strncmp(line, "PLANNED_SAVINGS=", 16) == 0) {
-            sscanf(line + 16, "%lf", &tracker->plannedSavings);
+            double value;
+            if (parseSavedDouble(line + 16, 0.0, MAX_MONEY, &value)) tracker->plannedSavings = value;
+            else printf("Warning: invalid saved PLANNED_SAVINGS value was ignored.\n");
         } else if (strncmp(line, "ALLOCATION_ACTIVE=", 18) == 0) {
             sscanf(line + 18, "%d", &tracker->allocationActive);
         } else if (strncmp(line, "ALLOCATION=", 11) == 0) {
@@ -288,6 +326,11 @@ static int loadTracker(Tracker *tracker)
         printf("Saved tracker data loaded successfully.\n");
     }
 
+    if (tracker->income > 0.0 && tracker->emi <= tracker->income &&
+        tracker->budget >= 0.0) {
+        tracker->setupComplete = 1;
+    }
+
     return 1;
 }
 
@@ -358,12 +401,21 @@ static double totalExpenses(const Tracker *tracker)
     return total;
 }
 
+static double savingsAmount(const Tracker *tracker)
+{
+    if (tracker->income <= 0.0) return 0.0;
+    double afterEmi = tracker->income - tracker->emi;
+    if (afterEmi <= 0.0) return 0.0;
+    double amount = afterEmi - totalExpenses(tracker);
+    return amount > 0.0 ? amount : 0.0;
+}
+
 static double savingsPercent(const Tracker *tracker)
 {
-    if (tracker->income <= 0.0) {
-        return 0.0;
-    }
-    return ((tracker->income - totalExpenses(tracker)) / tracker->income) * 100.0;
+    if (tracker->income <= 0.0) return 0.0;
+    double afterEmi = tracker->income - tracker->emi;
+    if (afterEmi <= 0.0) return 0.0;
+    return (savingsAmount(tracker) / afterEmi) * 100.0;
 }
 
 static int highestCategory(const Tracker *tracker)
@@ -542,7 +594,7 @@ static void addExpense(Tracker *tracker)
 static void viewSummary(const Tracker *tracker)
 {
     double total = totalExpenses(tracker);
-    double saved = tracker->income - total;
+    double saved = savingsAmount(tracker);
 
     printf("\n========== EXPENSE SUMMARY =========\n");
     for (int i = 0; i < CATEGORIES; i++) {
@@ -728,6 +780,8 @@ static void updateAchievements(Tracker *tracker)
     int legendStreak = 0;
     for (int i = tracker->completedCount - 1; i >= 0 && legendStreak < 6; i--) {
         if (!tracker->completed[i].withinBudget ||
+            tracker->completed[i].income <= 0.0 || tracker->completed[i].budget <= 0.0 ||
+            tracker->completed[i].total <= 0.0 || tracker->completed[i].total > tracker->completed[i].budget ||
             tracker->completed[i].savingsPercent < tracker->savingsGoalPercent) break;
         legendStreak++;
     }
@@ -813,7 +867,9 @@ static void completeMonth(Tracker *tracker)
     month->budget = tracker->budget;
     month->total = total;
     month->savingsPercent = savingsPercent(tracker);
-    month->withinBudget = (tracker->budget >= 0.0 && total <= tracker->budget);
+    month->withinBudget = (tracker->setupComplete && tracker->budget > 0.0 &&
+                           tracker->income > 0.0 && total > 0.0 &&
+                           total <= tracker->budget);
 
     time_t now = time(NULL);
     struct tm *local = localtime(&now);
@@ -971,9 +1027,18 @@ static void manageSavingsGoal(Tracker *tracker)
     }
 
     char answer[20];
-    if (!readLine("1=edit, 2=remove, 0=back: ", answer, sizeof(answer))) return;
-    if (strcmp(answer, "0") == 0) return;
-    if (strcmp(answer, "2") == 0) {
+    int choice = -1;
+    for (;;) {
+        int status = readLine("1=edit, 2=remove, 0=back: ", answer, sizeof(answer));
+        if (status < 0) return;
+        if (status == 0) continue;
+        if (strcmp(answer, "0") == 0) { choice = 0; break; }
+        if (strcmp(answer, "1") == 0) { choice = 1; break; }
+        if (strcmp(answer, "2") == 0) { choice = 2; break; }
+        printf("Invalid choice. Enter 0, 1, or 2.\n");
+    }
+    if (choice == 0) return;
+    if (choice == 2) {
         memset(&tracker->savingsGoal, 0, sizeof(tracker->savingsGoal));
         saveTracker(tracker);
         printf("Savings goal removed.\n");
@@ -982,10 +1047,21 @@ static void manageSavingsGoal(Tracker *tracker)
 
     if (!readLine("Enter goal name: ", tracker->savingsGoal.name, sizeof(tracker->savingsGoal.name))) return;
     if (!readDoubleRange("Enter target amount (Rs): ", 1.0, MAX_MONEY, 0, &tracker->savingsGoal.target)) return;
-    readLine("Enter target date (YYYY-MM, or blank): ", tracker->savingsGoal.targetDate,
-             sizeof(tracker->savingsGoal.targetDate));
+
+    tracker->savingsGoal.targetDate[0] = '\0';
+    for (;;) {
+        int status = readOptionalLine("Enter target date (YYYY-MM, or blank): ",
+                                      tracker->savingsGoal.targetDate,
+                                      sizeof(tracker->savingsGoal.targetDate));
+        if (status < 0) return;
+        if (status == 0) continue;
+        if (tracker->savingsGoal.targetDate[0] == '\0') break;
+        if (validMonthLabel(tracker->savingsGoal.targetDate)) break;
+        printf("Invalid target date. Use YYYY-MM with a month from 01 to 12, or leave blank.\n");
+        tracker->savingsGoal.targetDate[0] = '\0';
+    }
     saveTracker(tracker);
-    printf("Savings goal saved.\n");
+    printf("Savings goal updated successfully.\n");
 }
 
 static void setReminder(Tracker *tracker)
@@ -1033,8 +1109,8 @@ static void saveSummaryReport(const Tracker *tracker)
         fprintf(file, "%s: Rs. %.2f\n", CATEGORY_NAMES[i], tracker->expenses[i]);
     fprintf(file, "Income: Rs. %.2f\nEMI: Rs. %.2f\nBudget: Rs. %.2f\n",
             tracker->income, tracker->emi, tracker->budget);
-    fprintf(file, "Total expenses: Rs. %.2f\nEstimated savings: Rs. %.2f\n",
-            totalExpenses(tracker), tracker->income - tracker->emi - totalExpenses(tracker));
+    fprintf(file, "Total expenses: Rs. %.2f\nEstimated savings: Rs. %.2f\nSavings percentage: %.2f%% of disposable income after EMI\n",
+            totalExpenses(tracker), savingsAmount(tracker), savingsPercent(tracker));
 
     fprintf(file, "\nRecommendations:\n");
     if (totalExpenses(tracker) == 0.0) {
@@ -1059,6 +1135,19 @@ static void saveSummaryReport(const Tracker *tracker)
     else printf("Summary report replaced and saved successfully to '%s'.\n", REPORT_FILE);
 }
 
+static int parseSavedDouble(const char *text, double minimum, double maximum, double *value)
+{
+    char *end;
+    errno = 0;
+    double number = strtod(text, &end);
+    if (errno != 0 || end == text || *end != '\0' || !isfinite(number) ||
+        number < minimum || number > maximum) {
+        return 0;
+    }
+    *value = number;
+    return 1;
+}
+
 int main(void)
 {
     Tracker tracker;
@@ -1068,7 +1157,11 @@ int main(void)
     int choice;
     do {
         showMenu();
-        readIntRange("Enter your choice (1-11): ", 1, 11, 0, &choice);
+        int inputStatus = readIntRange("Enter your choice (1-11): ", 1, 11, 0, &choice);
+        if (inputStatus < 0) {
+            choice = 11;
+            break;
+        }
 
         switch (choice) {
         case 1: setupTracker(&tracker); break;
